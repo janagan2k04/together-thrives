@@ -42,27 +42,22 @@ class ItemRequest extends Model
      * The queue the donor reviews. Disaster-affected requests come first - the
      * fair-distribution rule the design states on the donate form.
      *
-     * Within that, a claim an administrator has actually verified outranks one
-     * that is merely asserted. Before GS letters were reviewed the two were
-     * indistinguishable, which made the priority worth no more than the tick
-     * box that set it.
      */
     public function forItem(int $itemId): array
     {
         return Database::all(
             "SELECT r.*, u.full_name AS requester_name, u.email AS requester_email,
                     u.phone AS requester_phone, ct.name AS requester_city,
-                    g.status AS gs_status, g.letter_path AS gs_letter,
-                    g.valid_until AS gs_valid_until
+                    g.letter_path AS gs_letter
                FROM item_requests r
                JOIN users u              ON u.id = r.requester_id
           LEFT JOIN cities ct            ON ct.id = u.city_id
           LEFT JOIN gs_verifications g   ON g.id = r.gs_verification_id
               WHERE r.item_id = ? AND r.deleted_at IS NULL
-           ORDER BY (r.is_disaster_affected = 1 AND g.status = ?) DESC,
+           ORDER BY (r.is_disaster_affected = 1 AND g.id IS NOT NULL) DESC,
                     r.is_disaster_affected DESC,
                     r.created_at ASC",
-            [$itemId, MOD_APPROVED]
+            [$itemId]
         );
     }
 

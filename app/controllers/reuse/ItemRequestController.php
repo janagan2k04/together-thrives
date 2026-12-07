@@ -56,6 +56,13 @@ class ItemRequestController extends Controller
 
         $letter = Request::file('gs_letter');
 
+        if (!empty($data['is_disaster_affected']) && !$letter) {
+            $message = 'Attach your Grama Niladhari letter to ask for disaster-affected priority.';
+            Session::flashInput($data, ['gs_letter' => [$message]]);
+            Session::flash('error', $message);
+            $this->redirect('/reuse/' . $item['id']);
+        }
+
         try {
             $this->service->create($item, $requesterId, $data, $letter);
         } catch (\RuntimeException $e) {
