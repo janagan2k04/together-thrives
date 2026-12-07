@@ -56,15 +56,16 @@ $reopen = has_error('reason') || has_error('gs_letter');
                 <strong>I'm affected by a disaster and need priority</strong>
               </label>
               <p>
-                Verified disaster-affected requests are given priority under our
+                Disaster-affected requests are shown to the donor first under our
                 fair distribution rules.
               </p>
               <div class="disaster-box__upload">
                 <label class="field__label" for="gs_letter">
                   <?= icon('upload-cloud') ?> Upload Grama Niladhari (GS) verification letter
                 </label>
-                <input type="file" id="gs_letter" name="gs_letter" accept="application/pdf,image/png,image/jpeg">
-                <span class="field__hint">PDF, PNG or JPG · max 5MB. An administrator checks it before priority applies.</span>
+                <input type="file" id="gs_letter" name="gs_letter" accept="application/pdf,image/png,image/jpeg"
+                       data-required-when="is_disaster_affected" <?= old('is_disaster_affected') ? 'required' : '' ?>>
+                <span class="field__hint">Required if you tick the box. PDF, PNG or JPG · max 5MB. The donor reads it when choosing who receives the item.</span>
                 <span class="field__error"><?= error_for('gs_letter') ?></span>
               </div>
             </div>

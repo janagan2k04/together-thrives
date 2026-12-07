@@ -112,6 +112,15 @@ document.addEventListener('change', (e) => {
   });
 });
 
+document.addEventListener('change', (e) => {
+  const box = e.target;
+  if (!box.matches || !box.matches('input[type=checkbox][id]')) return;
+
+  document.querySelectorAll(`[data-required-when="${box.id}"]`).forEach((field) => {
+    field.required = box.checked;
+  });
+});
+
 // live character count for textareas:  <textarea data-count-for="descCount">
 document.addEventListener('input', (e) => {
   const area = e.target.closest('[data-count-for]');
