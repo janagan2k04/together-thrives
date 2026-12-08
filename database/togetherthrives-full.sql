@@ -17,7 +17,7 @@
 --                         six demo accounts with their profile rows.
 --
 -- Demo accounts - password for all six:  Password@123
---   admin@togetherthrives.com   Platform Admin
+--   admin@togetherthrives.com   Platform Super Admin
 --   keerthy@test.com            Keerthy Ganesh (community)
 --   janindu@test.com            Janindu Perera (community)
 --   hope@test.com               Hope Foundation Lanka (organization)
@@ -29,8 +29,23 @@
 -- already exists" and changes nothing. To start over, drop the
 -- database in phpMyAdmin first.
 --
--- Generated 2026-09-19 from schema.sql + seeds/seed.sql.
--- If either of those changes, regenerate this file.
+-- Generated 2026-09-19 from schema.sql + seeds/seed.sql. This is now
+-- the ONLY SQL file in database/ - schema.sql, seed.sql, migrations/
+-- and the two upgrade files are all merged into it (2026-10-09).
+--
+-- Schema changes already folded in below:
+--   2026-09-21  cleanup_events.event_end_date, cleanup_events.waste_plan,
+--               event_registrations.attend_dates, waste_records.description
+--               (waste_type and quantity_kg nullable)
+--   2026-10     blood_impacts, cleanup_priorities,
+--               cleanup_events.auto_group_chat / gn_confirmed_by /
+--               gn_confirmed_at, dengue_risk_districts.recommendation,
+--               reuse_items.admin_selects, payments.purpose / user_id
+--               (fund_donation_id nullable)
+--   2026-12     waste_record_images
+--
+-- An EXISTING database from before any of these: drop it in
+-- phpMyAdmin and import this file again.
 -- ============================================================
 
 -- ############################################################
@@ -215,6 +230,7 @@ CREATE TABLE cleanup_events (
   description        TEXT NOT NULL,
   category           ENUM('river','beach','urban','disaster_relief','dengue','other') NOT NULL,
   event_date         DATE NOT NULL,
+  event_end_date     DATE NULL,
   start_time         TIME NOT NULL,
   end_time           TIME NOT NULL,
   meeting_point      VARCHAR(255) NOT NULL,
@@ -222,9 +238,15 @@ CREATE TABLE cleanup_events (
   volunteer_limit    INT UNSIGNED NOT NULL DEFAULT 50,
   equipment_provided TEXT,
   safety_guidelines  TEXT NOT NULL,
+  waste_plan         TEXT NULL,
   cover_image        VARCHAR(255),
+  -- Volunteers join the campaign's group chat when approved. Added 2026-10.
+  auto_group_chat    TINYINT(1) NOT NULL DEFAULT 1,
   status             ENUM('draft','published','ongoing','completed','cancelled') NOT NULL DEFAULT 'draft',
   cancel_reason      VARCHAR(255),
+  -- The division's Grama Niladhari confirms the campaign. Added 2026-10.
+  gn_confirmed_by    BIGINT UNSIGNED NULL,
+  gn_confirmed_at    DATETIME NULL,
   created_at         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at         DATETIME NULL,
   deleted_at         DATETIME NULL,
@@ -233,7 +255,8 @@ CREATE TABLE cleanup_events (
   INDEX idx_event_date   (event_date),
   FOREIGN KEY (organization_id)    REFERENCES organizations(id),
   FOREIGN KEY (disaster_report_id) REFERENCES disaster_reports(id),
-  FOREIGN KEY (city_id)            REFERENCES cities(id)
+  FOREIGN KEY (city_id)            REFERENCES cities(id),
+  CONSTRAINT fk_event_gn_confirmed FOREIGN KEY (gn_confirmed_by) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE event_registrations (
@@ -243,6 +266,7 @@ CREATE TABLE event_registrations (
   emergency_contact_name  VARCHAR(120),
   emergency_contact_phone VARCHAR(15),
   skills       VARCHAR(255),
+  attend_dates VARCHAR(255) NULL,
   status       ENUM('pending','confirmed','cancelled') NOT NULL DEFAULT 'pending',
   work_area_id BIGINT UNSIGNED NULL,
   created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -276,12 +300,21 @@ CREATE TABLE attendance (
 CREATE TABLE waste_records (
   id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   event_id    BIGINT UNSIGNED NOT NULL,
-  waste_type  VARCHAR(80) NOT NULL,
-  quantity_kg DECIMAL(10,2) NOT NULL,
+  description TEXT NULL,
+  waste_type  VARCHAR(80) NULL,
+  quantity_kg DECIMAL(10,2) NULL,
   disposal_status ENUM('pending','scheduled','disposed') NOT NULL DEFAULT 'pending',
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   deleted_at  DATETIME NULL,
   FOREIGN KEY (event_id) REFERENCES cleanup_events(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE waste_record_images (
+  id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  waste_record_id BIGINT UNSIGNED NOT NULL,
+  file_path       VARCHAR(255) NOT NULL,
+  created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (waste_record_id) REFERENCES waste_records(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE event_photos (
@@ -291,6 +324,24 @@ CREATE TABLE event_photos (
   photo_type ENUM('before','after','during') NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (event_id) REFERENCES cleanup_events(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- What a Grama Niladhari officer asks organisers to clean up in their
+-- division. Added 2026-10.
+CREATE TABLE cleanup_priorities (
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  gn_user_id  BIGINT UNSIGNED NOT NULL,
+  city_id     INT UNSIGNED NOT NULL,
+  area        VARCHAR(160) NOT NULL,
+  reason      TEXT NOT NULL,
+  urgency     ENUM('low','medium','high') NOT NULL DEFAULT 'medium',
+  status      ENUM('open','addressed','withdrawn') NOT NULL DEFAULT 'open',
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME NULL,
+  deleted_at  DATETIME NULL,
+  INDEX idx_prio_city (city_id, status),
+  FOREIGN KEY (gn_user_id) REFERENCES users(id),
+  FOREIGN KEY (city_id)    REFERENCES cities(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE cleanup_impacts (
@@ -404,7 +455,11 @@ CREATE TABLE fund_donations (
 
 CREATE TABLE payments (
   id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  fund_donation_id BIGINT UNSIGNED NOT NULL,
+  -- NULL for a donation to the platform itself, which has no fund request
+  -- behind it; `purpose` says which, and `user_id` is the payer. 2026-10.
+  fund_donation_id BIGINT UNSIGNED NULL,
+  purpose         ENUM('fund','platform') NOT NULL DEFAULT 'fund',
+  user_id         BIGINT UNSIGNED NULL,
   gateway         VARCHAR(40) NOT NULL DEFAULT 'payhere_sandbox',
   transaction_ref VARCHAR(120) NOT NULL,
   receipt_no      VARCHAR(60) UNIQUE,
@@ -412,7 +467,8 @@ CREATE TABLE payments (
   status          ENUM('initiated','success','failed') NOT NULL DEFAULT 'initiated',
   raw_response    TEXT,
   created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (fund_donation_id) REFERENCES fund_donations(id)
+  FOREIGN KEY (fund_donation_id) REFERENCES fund_donations(id),
+  CONSTRAINT fk_payment_user FOREIGN KEY (user_id) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE donation_impacts (
@@ -520,6 +576,18 @@ CREATE TABLE blood_donation_records (
   FOREIGN KEY (donor_id) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
+-- A camp's published outcome. Units are counted from
+-- blood_donation_records, so only the summary is stored. Added 2026-10.
+CREATE TABLE blood_impacts (
+  id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  campaign_id  BIGINT UNSIGNED NOT NULL UNIQUE,
+  summary      TEXT NOT NULL,
+  published_at DATETIME NULL,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME NULL,
+  FOREIGN KEY (campaign_id) REFERENCES blood_campaigns(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 -- ---------- MEMBER 4: REUSE ----------
 CREATE TABLE item_categories (
   id   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -536,6 +604,8 @@ CREATE TABLE reuse_items (
   quantity     INT UNSIGNED NOT NULL DEFAULT 1,
   city_id      INT UNSIGNED NOT NULL,
   pickup_note  VARCHAR(255),
+  -- The donor handed the choice of recipient to an administrator. 2026-10.
+  admin_selects TINYINT(1) NOT NULL DEFAULT 0,
   -- 'pending' is the default: a listing waits for an administrator before the
   -- public sees it, like every other post on the platform. 'rejected' is the
   -- refusal. Both added by migration 2026_08_18.
@@ -689,6 +759,8 @@ CREATE TABLE dengue_risk_districts (
   risk_level  ENUM('low','medium','high') NOT NULL DEFAULT 'high',
   address     VARCHAR(255) NULL,
   description TEXT NULL,
+  -- The cleanup an administrator recommends for the district. 2026-10.
+  recommendation TEXT NULL,
   case_count  INT UNSIGNED,
   source_file VARCHAR(255),
   reported_on DATE NOT NULL,
@@ -809,7 +881,7 @@ INSERT INTO screening_questions (campaign_id, question, answer_type, disqualifyi
 -- six; nothing else in the tree keys on a name or an address except
 -- AuthController::DEMO_ACCOUNTS, which is kept in step.
 INSERT INTO users (id, full_name, email, phone, nic, password_hash, role, status, city_id, blood_group, email_verified_at) VALUES
-(1,'Platform Admin','admin@togetherthrives.com','0771234567',NULL,
+(1,'Platform Super Admin','admin@togetherthrives.com','0771234567',NULL,
    '$2y$10$yQg5hW5a/tbJ4HHBzGTdFugVTOZ/GpdE5mKMjBf4XdlELGQK7CgFm','admin','active',1,NULL,NOW()),
 (2,'Hope Foundation Lanka','hope@test.com','0114455667',NULL,
    '$2y$10$tGA9UlCcB5Kq6UMYv/wUCuTzseJrdzBZfLaxGahX2.t5MK4szv2YO','organization','active',1,NULL,NOW()),
@@ -822,7 +894,7 @@ INSERT INTO users (id, full_name, email, phone, nic, password_hash, role, status
 (6,'Janindu Perera','janindu@test.com','0773334455','199645678V',
    '$2y$10$xkQdocCzCyIpHjHj7JkuhuEtYOHi6GQglQp27WlhskwSH8QEl4EEG','community','active',1,'B+',NOW());
 
--- Role profiles.  verified_by = 1 is the Platform Admin above.
+-- Role profiles.  verified_by = 1 is the Platform Super Admin above.
 INSERT INTO organizations (user_id, org_name, reg_number, org_type, address, city_id, website, description, verified_at, verified_by)
 VALUES (2,'Hope Foundation Lanka','NGO/2019/4471','non_profit','114 Galle Road, Colombo 03',1,
         'https://hope.lk','We coordinate disaster relief across the Western Province.',NOW(),1);

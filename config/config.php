@@ -36,7 +36,7 @@ return [
 
     'upload' => [
         'max_mb' => 5,
-        'images' => ['jpg', 'png', 'webp'],
+        'images' => ['jpg', 'png'],
         'docs'   => ['pdf', 'jpg', 'png'],
     ],
 
@@ -45,9 +45,5 @@ return [
         'port' => (int) $get('WS_PORT', 8080),
     ],
 
-    // Prints the seeded demo logins on the sign-in page, each with a button that
-    // fills the form. On for the interim demo - set DEMO_ACCOUNTS=false in .env
-    // before this is ever served anywhere real, because it publishes working
-    // passwords to anyone who can reach /login.
     'demo_accounts' => filter_var($get('DEMO_ACCOUNTS', 'true'), FILTER_VALIDATE_BOOL),
 ];
