@@ -2,48 +2,10 @@
 namespace Services;
 
 use Core\Database;
-use Core\Logger;
 use Models\Notification;
 
-/**
- * Administrator decisions on CONTENT - the things users post.
- *
- * VerificationService is the twin of this one and decides on ACCOUNTS. The two
- * are deliberately separate: an account decision changes `users.status` and who
- * may sign in, a content decision changes a row in one of five module tables and
- * who may see it. They share nothing but the shape of the answer.
- *
- * Group rule, 2026-08-18: nothing a user posts reaches the public before an
- * administrator has approved it, and the author is told either way. Cleanup,
- * donation and blood already had per-module review screens; each wrote a status
- * and stopped there, so an organiser was never told their campaign had gone
- * live. Reuse published on save and had no queue at all.
- *
- * Everything about a post type lives in TYPES below - its table, the three
- * states it uses, how to reach its author, and the link the author should be
- * sent to. Adding a sixth means adding an entry, not another controller.
- *
- * `owner_join` is there because the five tables do not agree on what "the
- * author" is. Four hold a `users.id` directly; `cleanup_events.organization_id`
- * is foreign-keyed to `organizations(id)`, the profile row, so reaching the
- * account behind a cleanup campaign takes one more hop. Getting this wrong
- * would not error - it would join to whichever user happens to share the id
- * and notify a stranger.
- *
- * Each module keeps its own review screen; this is what those screens call, so
- * a decision taken from the unified queue and the same decision taken from the
- * module queue are the same decision.
- */
 class ContentVerificationService
 {
-    /**
-     * The five things a user can post.
-     *
-     * `published` is not one word across the four modules - a donation request
-     * becomes `open`, a reuse listing becomes `available` - and cleanup has no
-     * `rejected` state at all: it expresses a refusal as `cancelled` plus a
-     * `cancel_reason`, which is why it alone carries `reject_extra`.
-     */
     public const TYPES = [
         'cleanup' => [
             'label'     => 'Cleanup Campaign',
@@ -57,6 +19,7 @@ class ContentVerificationService
             'reject_extra' => 'cancel_reason',
             'link'      => '/org/cleanup/',
             'icon'      => 'leaf',
+            'announce'  => ['category' => 'volunteer', 'link' => '/cleanup/', 'what' => 'A cleanup campaign'],
         ],
         'donation' => [
             'label'     => 'Donation Request',
@@ -83,6 +46,7 @@ class ContentVerificationService
             'reject_extra' => null,
             'link'      => '/my/blood/',
             'icon'      => 'droplet',
+            'announce'  => ['category' => 'blood', 'link' => '/blood/', 'what' => 'A blood donation camp'],
         ],
         'critical' => [
             'label'     => 'Critical Blood Request',
@@ -96,6 +60,7 @@ class ContentVerificationService
             'reject_extra' => null,
             'link'      => '/blood/critical/',
             'icon'      => 'droplet',
+            'announce'  => ['category' => 'blood', 'link' => '/blood/critical/', 'what' => 'An urgent blood request'],
         ],
         'reuse' => [
             'label'     => 'Reuse Listing',
@@ -110,6 +75,19 @@ class ContentVerificationService
             'link'      => '/reuse/',
             'icon'      => 'recycle',
         ],
+        'disaster' => [
+            'label'     => 'Disaster Report',
+            'table'     => 'disaster_reports',
+            'owner'     => 'reporter_id',
+            'owner_join' => 'JOIN users u ON u.id = t.reporter_id',
+            'title'     => 'title',
+            'pending'   => MOD_PENDING,
+            'published' => MOD_APPROVED,
+            'rejected'  => MOD_REJECTED,
+            'reject_extra' => 'reject_reason',
+            'link'      => '/gn/disasters/',
+            'icon'      => 'alert-triangle',
+        ],
     ];
 
     private Notification $notifications;
@@ -119,18 +97,6 @@ class ContentVerificationService
         $this->notifications = new Notification();
     }
 
-    // ---------- reading the queue ----------
-
-    /**
-     * Every post across all five tables in one list, newest first.
-     *
-     * A UNION rather than five queries because the screen pages and sorts over
-     * the whole set - sorting five separate lists and interleaving them in PHP
-     * would give the wrong answer the moment paging is added.
-     *
-     * @param array $filters `status` ('pending'|'published'|'rejected'),
-     *                       `role` (the AUTHOR's role), `type` (a TYPES key)
-     */
     public function queue(array $filters = []): array
     {
         $wantStatus = $filters['status'] ?? '';
@@ -145,9 +111,6 @@ class ContentVerificationService
                 continue;
             }
 
-            // Only the three states this screen decides on. A campaign that is
-            // completed or cancelled by its own organiser is not awaiting
-            // anything and does not belong in a verification queue.
             $states = [
                 'pending'   => $t['pending'],
                 'published' => $t['published'],
@@ -160,9 +123,6 @@ class ContentVerificationService
                 $states = [$wantStatus => $states[$wantStatus]];
             }
 
-            // cleanup shares `cancelled` between "rejected by an admin" and
-            // "withdrawn by its organiser". Only the first has a cancel_reason,
-            // so that is what separates them.
             $extra = '';
             if ($key === 'cleanup' && isset($states['rejected'])) {
                 $extra = count($states) === 1
@@ -208,17 +168,6 @@ class ContentVerificationService
         }, Database::all($sql, $params));
     }
 
-    /**
-     * Extra columns the DETAIL screen needs and the queue does not.
-     *
-     * Five tables, five shapes. What they share is `city_id`, which since
-     * 2026-08-27 names a district, so every one of them joins `cities`. Reuse
-     * adds its category name, and cleanup the campaign-owner row that
-     * `organization_id` points at - an administrator reading a cleanup campaign
-     * wants the organisation's name, not only the account behind it.
-     *
-     * A type missing from here simply gets the author and `t.*`.
-     */
     private const DETAIL = [
         'cleanup'  => [
             'select' => 'c.name AS district, o.org_name AS org_name',
@@ -241,17 +190,12 @@ class ContentVerificationService
             'join'   => 'LEFT JOIN cities c ON c.id = t.city_id
                          LEFT JOIN item_categories ic ON ic.id = t.category_id',
         ],
+        'disaster' => [
+            'select' => 'c.name AS district',
+            'join'   => 'LEFT JOIN cities c ON c.id = t.city_id',
+        ],
     ];
 
-    /**
-     * One post in full, so an administrator can read what was submitted before
-     * deciding on it.
-     *
-     * Every column of the row, not a chosen few: the screen decides what to
-     * print, and a field left out of a query is a field the administrator was
-     * never shown. Unlike `pendingRow()` this reads a post in ANY state, so a
-     * decision already taken can still be looked back at.
-     */
     public function detail(string $type, int $id): ?array
     {
         $t = self::TYPES[$type] ?? null;
@@ -285,15 +229,19 @@ class ContentVerificationService
         $row['state'] = $this->stateOf($type, $row['status']);
         $row['title'] = $row[$t['title']];
 
-        // Child rows the administrator needs to read the post at all. A
-        // donation request is a list of things wanted, and a reuse listing is
-        // mostly its photographs; neither is on the parent row.
-        $row['photos'] = $type === 'reuse'
-            ? Database::all(
-                "SELECT id, is_primary FROM item_images WHERE item_id = ? ORDER BY is_primary DESC, id ASC",
-                [$id]
-            )
-            : [];
+        $row['photos'] = match ($type) {
+            'reuse' => array_map(static fn(array $ph): array => $ph + ['url' => '/reuse/image/' . $ph['id']],
+                Database::all(
+                    "SELECT id, is_primary FROM item_images WHERE item_id = ? ORDER BY is_primary DESC, id ASC",
+                    [$id]
+                )),
+            'disaster' => array_map(static fn(array $ph): array => $ph + ['url' => '/gn/disasters/photo/' . $ph['id']],
+                Database::all(
+                    "SELECT id FROM disaster_report_photos WHERE report_id = ? ORDER BY id ASC",
+                    [$id]
+                )),
+            default => [],
+        };
 
         $row['items'] = $type === 'donation'
             ? Database::all(
@@ -306,7 +254,6 @@ class ContentVerificationService
         return $row;
     }
 
-    /** How many posts, of any type, are waiting on a decision. */
     public function pendingCount(): int
     {
         $total = 0;
@@ -319,13 +266,6 @@ class ContentVerificationService
         return $total;
     }
 
-    // ---------- deciding ----------
-
-    /**
-     * Publish a post and tell its author. Returns false when it was not
-     * actually pending - a replayed form must not overwrite a decision already
-     * taken, or re-notify the author.
-     */
     public function approve(string $type, int $id, int $adminId): bool
     {
         $t   = self::TYPES[$type] ?? null;
@@ -335,8 +275,6 @@ class ContentVerificationService
         }
 
         Database::transaction(function () use ($t, $type, $id, $row, $adminId) {
-            // Clear any reason left by an earlier refusal, or an approved row
-            // would still be carrying the note explaining why it was turned down.
             $clear = $t['reject_extra'] ? [$t['reject_extra'] => null] : [];
             $this->setStatus($t, $id, $t['published'], $adminId, $clear);
 
@@ -349,11 +287,14 @@ class ContentVerificationService
             ]);
         });
 
-        Logger::audit("Admin {$adminId} approved {$type} {$id}");
+        if (!empty($t['announce'])) {
+            $this->announce($t, $id, (int) $row['author_id'], (string) $row['title']);
+        }
+
+        Audit::record("Admin {$adminId} approved {$type} {$id}", $t['table'], $id);
         return true;
     }
 
-    /** Turn a post down, with a reason the author is shown. */
     public function reject(string $type, int $id, int $adminId, string $reason = ''): bool
     {
         $t   = self::TYPES[$type] ?? null;
@@ -363,8 +304,6 @@ class ContentVerificationService
         }
 
         Database::transaction(function () use ($t, $type, $id, $row, $adminId, $reason) {
-            // cancel_reason and reject_reason are both VARCHAR(255); a longer
-            // note still reaches the author in full through the notification.
             $extra = $t['reject_extra']
                 ? [$t['reject_extra'] => mb_substr($reason ?: 'Rejected by an administrator', 0, 255)]
                 : [];
@@ -384,13 +323,10 @@ class ContentVerificationService
             ]);
         });
 
-        Logger::audit("Admin {$adminId} rejected {$type} {$id}" . ($reason !== '' ? ": {$reason}" : ''));
+        Audit::record("Admin {$adminId} rejected {$type} {$id}" . ($reason !== '' ? ": {$reason}" : ''), $t['table'], $id);
         return true;
     }
 
-    // ---------- internals ----------
-
-    /** The row plus its author, only while it is still awaiting a decision. */
     private function pendingRow(string $type, int $id): ?array
     {
         $t = self::TYPES[$type];
@@ -405,15 +341,7 @@ class ContentVerificationService
         );
     }
 
-    /**
-     * Write the new status, and the review stamp where the table has one.
-     *
-     * `blood_campaigns` and `donation_requests` carry `reviewed_by` /
-     * `reviewed_at`; the other three have no such columns, so naming them
-     * unconditionally would fail with Unknown column. `updated_at` every table
-     * has, and it is what tells the author's screen the decision is recent.
-     */
-    private const STAMPS_REVIEWER = ['blood_campaigns', 'donation_requests'];
+    private const STAMPS_REVIEWER = ['blood_campaigns', 'donation_requests', 'disaster_reports'];
 
     private function setStatus(array $t, int $id, string $status, int $adminId, array $extra = []): void
     {
@@ -432,7 +360,29 @@ class ContentVerificationService
         Database::run("UPDATE {$t['table']} SET {$sets} WHERE id = ?", $params);
     }
 
-    /** Map a module's own word for a state back onto the three this screen uses. */
+    private function announce(array $t, int $id, int $authorId, string $title): void
+    {
+        $a = $t['announce'];
+
+        Database::run(
+            "INSERT INTO notifications (user_id, title, body, category, link)
+             SELECT u.id, ?, ?, ?, ?
+               FROM users u
+              WHERE u.role = ? AND u.status = ? AND u.deleted_at IS NULL AND u.id <> ?
+                AND u.city_id = (SELECT p.city_id FROM {$t['table']} p WHERE p.id = ?)",
+            [
+                mb_substr($a['what'] . ' near you', 0, 160),
+                mb_substr('“' . $title . '” is now open in your district.', 0, 500),
+                $a['category'],
+                $a['link'] . $id,
+                ROLE_COMMUNITY,
+                STATUS_ACTIVE,
+                $authorId,
+                $id,
+            ]
+        );
+    }
+
     private function stateOf(string $type, string $raw): string
     {
         $t = self::TYPES[$type];
