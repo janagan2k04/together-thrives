@@ -8,7 +8,7 @@ use Core\Model;
  * Password reset tokens.
  *
  * The table has no `deleted_at` and no `updated_at`, so soft delete is off and
- * `Model::update()` must never be used here — it appends `updated_at = NOW()`
+ * `Model::update()` must never be used here - it appends `updated_at = NOW()`
  * and MySQL would reject the statement. The writes below go through Database
  * directly for that reason.
  *
@@ -25,7 +25,7 @@ class PasswordReset extends Model
     /**
      * The only row that may be redeemed: hash matches, not already spent, not
      * expired. Anything failing one of those three is indistinguishable to the
-     * caller, which is what we want — an expired token and a forged one should
+     * caller, which is what we want - an expired token and a forged one should
      * produce the same answer.
      */
     public function findUsable(string $tokenHash): ?array
@@ -57,7 +57,7 @@ class PasswordReset extends Model
     }
 
     /**
-     * Requests from this address in the recent past — used to throttle the form.
+     * Requests from this address in the recent past - used to throttle the form.
      * The window is inlined as an integer rather than bound, because MySQL will
      * not accept a placeholder for the quantity in an INTERVAL expression.
      */

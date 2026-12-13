@@ -74,7 +74,7 @@ class ItemRequestService
     {
         $disasterAffected = !empty($data['is_disaster_affected']);
 
-        // Stored before the transaction — a moved file cannot be rolled back.
+        // Stored before the transaction - a moved file cannot be rolled back.
         $letterPath = ($disasterAffected && $gsLetter)
             ? FileUploader::store($gsLetter, 'gs-letters', ['pdf', 'jpg', 'png'], 5)
             : null;
@@ -165,25 +165,81 @@ class ItemRequestService
     }
 
     /**
+     * The donor confirms the item changed hands.
+     *
+     * Either side can close a donation - see markReceived() - because only one
+     * of the two is standing in front of the item when it moves, and which one
+     * that is varies. Whoever confirms first completes it; the second finds the
+     * button gone.
+     */
+    public function markDonated(array $item, array $request): void
+    {
+        $this->complete($item, $request);
+
+        $this->notify(
+            (int) $request['requester_id'],
+            'Donation completed',
+            'The donor marked “' . $item['title'] . '” as handed over. '
+            . 'A ' . DistributionCooldown::WEEKS . '-week cooldown now applies to this category.',
+            '/reuse/' . $item['id']
+        );
+
+        Logger::audit("Item {$item['id']} handed over to user {$request['requester_id']}");
+    }
+
+    /**
+     * The recipient confirms the item reached them.
+     *
+     * The same close as markDonated(), notifying the other party. The cooldown
+     * still starts against the recipient, which is why this cannot simply be the
+     * donor's button relabelled - the two differ only in who is told.
+     */
+    public function markReceived(array $item, array $request): void
+    {
+        $this->complete($item, $request);
+
+        $this->notify(
+            (int) $item['donor_id'],
+            'Your donation was received',
+            'The recipient confirmed they collected “' . $item['title'] . '”.',
+            '/my/reuse/' . $item['id'] . '/requests'
+        );
+
+        Logger::audit("Item {$item['id']} confirmed received by user {$request['requester_id']}");
+    }
+
+    /**
      * The item has changed hands. This is where the cooldown starts, so a
      * recipient cannot immediately queue for the same category again.
      */
-    public function markDonated(array $item, array $request): void
+    private function complete(array $item, array $request): void
     {
         Database::transaction(function () use ($item, $request) {
             $this->items->update((int) $item['id'], ['status' => ITEM_DONATED]);
             $this->cooldowns->start((int) $request['requester_id'], (int) $item['category_id']);
-
-            $this->notify(
-                (int) $request['requester_id'],
-                'Donation completed',
-                'The donor marked “' . $item['title'] . '” as handed over. '
-                . 'A ' . DistributionCooldown::WEEKS . '-week cooldown now applies to this category.',
-                '/reuse/' . $item['id']
-            );
         });
+    }
 
-        Logger::audit("Item {$item['id']} handed over to user {$request['requester_id']}");
+    /**
+     * Why this member may not confirm they received this item, or null when
+     * they may. Checked before drawing the button and again before the write -
+     * the form can be replayed, and the donor may have closed it first.
+     */
+    public function receiptBlockedReason(array $item, array $request, int $recipientId): ?string
+    {
+        if ((int) $request['requester_id'] !== $recipientId) {
+            return 'You can only confirm a donation you were selected for.';
+        }
+        if ($request['status'] !== 'selected') {
+            return 'This request was not the one the donor selected.';
+        }
+        if ($item['status'] === ITEM_DONATED) {
+            return 'This donation is already marked as complete.';
+        }
+        if ($item['status'] !== ITEM_RESERVED) {
+            return 'This listing is not being held for you.';
+        }
+        return null;
     }
 
     /**
@@ -211,7 +267,7 @@ class ItemRequestService
     }
 
     /**
-     * The recipient rates the donor. Written once and never edited —
+     * The recipient rates the donor. Written once and never edited -
      * `reuse_feedback` has no `updated_at`, so Model::update() would fail on it
      * anyway, and a review that can be rewritten later is worth less.
      */
@@ -277,7 +333,7 @@ class ItemRequestService
 
     /**
      * Safe through the model: `item_requests` does have an `updated_at`, so
-     * the timestamp Model::update() appends has somewhere to go — unlike the
+     * the timestamp Model::update() appends has somewhere to go - unlike the
      * other child tables in this module.
      */
     private function setStatus(int $requestId, string $status): void

@@ -6,7 +6,7 @@
       <span class="auth-success__mark"><?= icon('check-circle') ?></span>
       <h1>Email Confirmed</h1>
       <p class="auth-note">
-        Thanks — we've confirmed <strong><?= e($email) ?></strong>.
+        Thanks - we've confirmed <strong><?= e($email) ?></strong>.
         <?php if ($awaitingAdmin): ?>
           Your account is still being reviewed by an administrator; we'll let you
           know as soon as that is done.
@@ -17,7 +17,7 @@
       <h1>Link No Longer Valid</h1>
       <p class="auth-note">
         This confirmation link is invalid or has expired. Confirmation links last
-        48 hours — sign in and request a new one from your profile.
+        48 hours - sign in and request a new one from your profile.
       </p>
     <?php endif; ?>
   </div>

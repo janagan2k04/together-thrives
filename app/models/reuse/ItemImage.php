@@ -6,7 +6,7 @@ use Core\Model;
 
 /**
  * Photos of a reuse item. Child table: it has no `deleted_at`, so soft delete
- * is off, and no `updated_at` either — which means the inherited update() would
+ * is off, and no `updated_at` either - which means the inherited update() would
  * fail, because Model::update() always appends `updated_at = NOW()`. Anything
  * that changes a row here goes through Database::run() below instead.
  *
@@ -37,7 +37,7 @@ class ItemImage extends Model
         );
     }
 
-    /** One cover per item — clear the old flag before setting the new one. */
+    /** One cover per item - clear the old flag before setting the new one. */
     public function makePrimary(int $imageId, int $itemId): bool
     {
         Database::run('UPDATE item_images SET is_primary = 0 WHERE item_id = ?', [$itemId]);

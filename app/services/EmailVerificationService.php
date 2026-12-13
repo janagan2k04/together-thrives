@@ -12,8 +12,8 @@ use Models\User;
  * This is a different thing from administrator verification, and the two are
  * easy to confuse because the schema uses the word for both:
  *
- *   users.email_verified_at  — the address was confirmed by clicking a link
- *   users.status             — an administrator decided about the account
+ *   users.email_verified_at  - the address was confirmed by clicking a link
+ *   users.status             - an administrator decided about the account
  *
  * Only the second one gates access. VerifiedMiddleware reads `status`, and
  * nothing yet reads `email_verified_at`. Making an unconfirmed address block

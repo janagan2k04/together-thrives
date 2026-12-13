@@ -17,7 +17,7 @@ use Models\User;
  * fails we do not want a silently approved account, so both go in a transaction.
  *
  * Organizations, Grama Niladharis and blood banks also carry `verified_at` /
- * `verified_by` on their detail row — that is the audit trail of who let them in.
+ * `verified_by` on their detail row - that is the audit trail of who let them in.
  */
 class VerificationService
 {
@@ -56,8 +56,8 @@ class VerificationService
     }
 
     /**
-     * Turn the application down. The account is kept — the applicant can be told
-     * why, and the row stays as evidence — but it can never sign in.
+     * Turn the application down. The account is kept - the applicant can be told
+     * why, and the row stays as evidence - but it can never sign in.
      */
     public function reject(int $userId, int $adminId, string $reason = ''): bool
     {
@@ -142,7 +142,7 @@ class VerificationService
 
     /**
      * Record who approved the detail row. Community members have no detail row,
-     * and `blood_banks` has no `verified_by` column — only `verified_at`.
+     * and `blood_banks` has no `verified_by` column - only `verified_at`.
      */
     private function stampDetailRow(string $role, int $userId, int $adminId): void
     {

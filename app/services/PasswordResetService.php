@@ -16,8 +16,8 @@ use Models\User;
  * expire after an hour, and can be redeemed exactly once.
  *
  * issue() deliberately tells the caller almost nothing. A forgotten-password
- * form that answers "no such account" is a free membership oracle — anyone
- * could test whether an address is registered here — so the controller shows
+ * form that answers "no such account" is a free membership oracle - anyone
+ * could test whether an address is registered here - so the controller shows
  * the same screen either way.
  *
  * Status is not checked. Resetting a password grants no access on its own,
@@ -43,7 +43,7 @@ class PasswordResetService
      * Create a link for the address, if it belongs to an account.
      *
      * Returns the link when one was issued and null otherwise. That return is
-     * for the development screen only — callers must not vary what the visitor
+     * for the development screen only - callers must not vary what the visitor
      * sees based on it.
      */
     public function issue(string $email): ?string

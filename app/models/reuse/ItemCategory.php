@@ -5,7 +5,7 @@ use Core\Database;
 use Core\Model;
 
 /**
- * Lookup table — 11 rows, seeded. Like `cities` it has neither `deleted_at`
+ * Lookup table - 11 rows, seeded. Like `cities` it has neither `deleted_at`
  * nor `created_at`, so soft delete is off and every read must pass an explicit
  * $orderBy; the inherited default of `created_at DESC` is a SQL error here.
  */

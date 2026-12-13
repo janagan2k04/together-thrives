@@ -1,6 +1,6 @@
 <?php
 /**
- * Centred auth shell — a single card on a tinted page.
+ * Centred auth shell - a single card on a tinted page.
  * Used by forgot/reset password and the registration-submitted screen.
  *
  * View data:

@@ -1,25 +1,30 @@
 <?php
 /**
- * "GN Dashboard" from GN.svg — the two counters, the disaster report table and
- * the donation request table, in that order.
+ * "GN Dashboard" from GN.svg - counters first, then one panel per thing this
+ * officer owns.
  *
- * The disaster rows come from the same sample set the /gn/disasters screens
- * read, so the two agree. Donation requests belong to Member 2's module.
+ * Rewritten 2026-08-27. The counters read "2 active disasters" and "3 requests"
+ * on an account with none, and both tables drew arrays from Services\SampleData.
+ * Everything here is a query against the signed-in officer's own rows now.
+ *
+ * Two panels are new the same day: a Grama Niladhari hosts cleanup and blood
+ * campaigns as of this change, so the dashboard has to show them the way the
+ * organisation dashboard does.
  */
 require_once APP_PATH . '/views/partials/icons.php';
 
-$reports = array_slice(\Services\SampleData::disasterReports(), 0, 3);
+$reportTypes      = Controllers\GnDisasterController::TYPES;
+$reportSeverities = Controllers\GnDisasterController::SEVERITIES;
+$campaignStatuses = Models\Cleanup\CleanupEvent::STATUSES;
+$requestStatuses  = Models\Donation\DonationRequest::STATUSES;
 
-$donations = [
-    ['status' => 'Pending Approval', 'tone' => 'pending', 'title' => 'Request for Food & Water',
-     'note' => 'Urgently need dry food packs, drinking water and milk powder.',
-     'type' => 'Items', 'need' => 'Food packs, water, milk powder',
-     'period' => '26 May – 02 Jun 2025', 'progress' => '45%', 'sub' => '135 / 300 items received'],
-    ['status' => 'Approved', 'tone' => 'success', 'title' => 'Request for Financial Support',
-     'note' => 'Financial support for temporary shelter and medical needs.',
-     'type' => 'Funds', 'need' => 'LKR 150,000.00',
-     'period' => '22 May – 31 May 2025', 'progress' => '60%', 'sub' => 'LKR 90,000.00 received'],
-];
+$tone = static fn(string $s): string => match ($s) {
+    EVENT_PUBLISHED, EVENT_ONGOING, EVENT_COMPLETED,
+    REQUEST_OPEN, REQUEST_FULFILLED, MOD_APPROVED                  => 'active',
+    EVENT_CANCELLED, REQUEST_CANCELLED, REQUEST_EXPIRED,
+    MOD_REJECTED                                                   => 'rejected',
+    default                                                        => 'pending',
+};
 ?>
 
 <div class="page-head">
@@ -29,16 +34,26 @@ $donations = [
   </div>
 </div>
 
-<div class="stat-grid stat-grid--2" style="max-width:640px">
+<div class="stat-grid stat-grid--4">
   <a class="stat stat--red" href="<?= url('/gn/disasters') ?>">
-    <div class="stat__label">Active Disasters</div>
-    <div class="stat__value">2</div>
-    <div class="stat__hint">1 new report pending</div>
+    <div class="stat__label">Disaster Reports</div>
+    <div class="stat__value"><?= (int) $counts['reports'] ?></div>
+    <div class="stat__hint"><?= (int) $counts['reportsPending'] ?> awaiting verification</div>
   </a>
   <a class="stat stat--blue" href="<?= url('/my/donations') ?>">
     <div class="stat__label">My Requests</div>
-    <div class="stat__value">3</div>
-    <div class="stat__hint">2 pending approval</div>
+    <div class="stat__value"><?= (int) $counts['requests'] ?></div>
+    <div class="stat__hint"><?= (int) $counts['requestsPending'] ?> pending approval</div>
+  </a>
+  <a class="stat stat--green" href="<?= url('/org/cleanup') ?>">
+    <div class="stat__label">My Cleanup Campaigns</div>
+    <div class="stat__value"><?= (int) $counts['campaigns'] ?></div>
+    <div class="stat__hint"><?= (int) $counts['campaignsPending'] ?> awaiting approval</div>
+  </a>
+  <a class="stat" href="<?= url('/my/blood') ?>">
+    <div class="stat__label">My Blood Campaigns</div>
+    <div class="stat__value"><?= (int) $counts['camps'] ?></div>
+    <div class="stat__hint"><?= (int) $counts['campsPending'] ?> pending approval</div>
   </a>
 </div>
 
@@ -47,40 +62,74 @@ $donations = [
     <h2>My Disaster Reports</h2>
     <a class="btn btn--primary" href="<?= url('/gn/disasters/create') ?>">Report a Disaster</a>
   </div>
-  <div class="panel__body panel__body--flush">
-    <table class="data-table">
-      <thead>
-        <tr><th>Status</th><th>Disaster Details</th><th>Location</th><th>Severity</th><th>Reported On</th><th></th></tr>
-      </thead>
-      <tbody>
-        <?php foreach ($reports as $r): ?>
-          <tr>
-            <td>
-              <span class="pill pill--<?= $r['status'] === 'Verified' ? 'active' : ($r['status'] === 'Rejected' ? 'rejected' : 'pending') ?>">
-                <?= e($r['status']) ?>
-              </span>
-            </td>
-            <td>
-              <div class="cell-title"><?= e($r['title']) ?></div>
-              <div class="cell-sub"><?= e(str_limit($r['body'], 60)) ?></div>
-            </td>
-            <td>
-              <div><?= e($r['place']) ?></div>
-              <div class="cell-sub"><?= e($r['district']) ?></div>
-            </td>
-            <td><span class="pill pill--<?= $r['severity'] === 'High' ? 'rejected' : 'neutral' ?>"><?= e($r['severity']) ?></span></td>
-            <td><?= e($r['on']) ?><div class="cell-sub"><?= e($r['at']) ?></div></td>
-            <td>
-              <div class="cell-actions">
-                <a class="btn-mini btn-mini--view" href="<?= url('/gn/disasters/' . $r['id']) ?>">View Details</a>
-              </div>
-            </td>
-          </tr>
-        <?php endforeach; ?>
-      </tbody>
-    </table>
+  <div class="panel__body<?= $reports ? ' panel__body--flush' : '' ?>">
+    <?php if (!$reports): ?>
+      <div class="empty-state">You have not filed a disaster report yet.</div>
+    <?php else: ?>
+      <table class="data-table">
+        <thead>
+          <tr><th>Status</th><th>Disaster Details</th><th>District</th><th>Severity</th><th>Reported On</th><th></th></tr>
+        </thead>
+        <tbody>
+          <?php foreach ($reports as $r): ?>
+            <tr>
+              <td><span class="pill pill--<?= e($tone($r['status'])) ?>"><?= e(ucfirst($r['status'])) ?></span></td>
+              <td>
+                <div class="cell-title"><?= e($r['title']) ?></div>
+                <div class="cell-sub"><?= e($reportTypes[$r['disaster_type']] ?? $r['disaster_type']) ?></div>
+              </td>
+              <td><?= e($r['district']) ?></td>
+              <td>
+                <span class="pill pill--<?= in_array($r['severity'], ['high', 'critical'], true) ? 'rejected' : 'neutral' ?>">
+                  <?= e($reportSeverities[$r['severity']] ?? ucfirst($r['severity'])) ?>
+                </span>
+              </td>
+              <td><?= e(format_date($r['created_at'])) ?></td>
+              <td>
+                <div class="cell-actions">
+                  <a class="btn-mini btn-mini--view" href="<?= url('/gn/disasters/' . $r['id']) ?>">View Details</a>
+                </div>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    <?php endif; ?>
   </div>
   <a class="panel__foot" href="<?= url('/gn/disasters') ?>">View all reports</a>
+</section>
+
+<section class="panel" style="margin-bottom:var(--s-5)">
+  <div class="panel__head">
+    <h2>My Cleanup Campaigns</h2>
+    <a class="btn btn--primary" href="<?= url('/org/cleanup/create') ?>">Create Campaign</a>
+  </div>
+  <div class="panel__body<?= $campaigns ? ' panel__body--flush' : '' ?>">
+    <?php if (!$campaigns): ?>
+      <div class="empty-state">You have not posted a cleanup campaign yet.</div>
+    <?php else: ?>
+      <table class="data-table">
+        <thead><tr><th>Campaign</th><th>Status</th><th>Date</th><th>Volunteers</th></tr></thead>
+        <tbody>
+          <?php foreach ($campaigns as $c): ?>
+            <tr>
+              <td class="cell-title">
+                <a href="<?= url('/org/cleanup/' . $c['id']) ?>"><?= e($c['title']) ?></a>
+              </td>
+              <td>
+                <span class="pill pill--<?= e($tone($c['status'])) ?>">
+                  <?= e($campaignStatuses[$c['status']] ?? ucfirst($c['status'])) ?>
+                </span>
+              </td>
+              <td><?= e(format_date($c['event_date'])) ?></td>
+              <td><?= (int) $c['volunteers'] ?> / <?= (int) $c['volunteer_limit'] ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    <?php endif; ?>
+  </div>
+  <a class="panel__foot" href="<?= url('/org/cleanup') ?>">View all campaigns</a>
 </section>
 
 <section class="panel">
@@ -88,36 +137,39 @@ $donations = [
     <h2>My Donation Requests</h2>
     <a class="btn btn--primary" href="<?= url('/my/donations/create') ?>">Create Donation Request</a>
   </div>
-  <div class="panel__body panel__body--flush">
-    <table class="data-table">
-      <thead>
-        <tr><th>Status</th><th>Request Details</th><th>Type</th><th>Required</th><th>Collection Period</th><th>Progress</th></tr>
-      </thead>
-      <tbody>
-        <?php foreach ($donations as $d): ?>
-          <tr>
-            <td><span class="pill pill--<?= $d['tone'] === 'success' ? 'active' : 'pending' ?>"><?= e($d['status']) ?></span></td>
-            <td>
-              <div class="cell-title"><?= e($d['title']) ?></div>
-              <div class="cell-sub"><?= e($d['note']) ?></div>
-            </td>
-            <td><span class="badge badge--neutral"><?= e($d['type']) ?></span></td>
-            <td><?= e($d['need']) ?></td>
-            <td><?= e($d['period']) ?></td>
-            <td>
-              <div class="cell-title"><?= e($d['progress']) ?></div>
-              <div class="cell-sub"><?= e($d['sub']) ?></div>
-            </td>
-          </tr>
-        <?php endforeach; ?>
-      </tbody>
-    </table>
+  <div class="panel__body<?= $requests ? ' panel__body--flush' : '' ?>">
+    <?php if (!$requests): ?>
+      <div class="empty-state">You have not created a donation request yet.</div>
+    <?php else: ?>
+      <table class="data-table">
+        <thead>
+          <tr><th>Status</th><th>Request Details</th><th>Type</th><th>Progress</th></tr>
+        </thead>
+        <tbody>
+          <?php foreach ($requests as $d): ?>
+            <tr>
+              <td>
+                <span class="pill pill--<?= e($tone($d['status'])) ?>">
+                  <?= e($requestStatuses[$d['status']] ?? ucfirst($d['status'])) ?>
+                </span>
+              </td>
+              <td class="cell-title">
+                <a href="<?= url('/my/donations/' . $d['id']) ?>"><?= e($d['title']) ?></a>
+              </td>
+              <td><span class="badge badge--neutral"><?= e(ucfirst($d['request_type'])) ?></span></td>
+              <td>
+                <?php if ($d['request_type'] === 'funds' && (float) $d['target_amount'] > 0): ?>
+                  <?= e(format_money((float) $d['collected_amount'])) ?>
+                  of <?= e(format_money((float) $d['target_amount'])) ?>
+                <?php else: ?>
+                  <span class="muted">-</span>
+                <?php endif; ?>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    <?php endif; ?>
   </div>
   <a class="panel__foot" href="<?= url('/my/donations') ?>">View all requests</a>
 </section>
-
-<p class="sample-note" style="margin-top:var(--s-5)">
-  <?= icon('help-circle') ?>
-  Sample content for the interim. Disaster reports save once the disaster module lands;
-  donation requests are Member 2's weeks 4–5 work.
-</p>

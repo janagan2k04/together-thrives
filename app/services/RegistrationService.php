@@ -15,7 +15,7 @@ use Models\User;
  *
  * Community members are active immediately. Organizations, Grama Niladharis and
  * blood banks land on STATUS_PENDING and stay locked out until an administrator
- * approves them — see the admin verification queue.
+ * approves them - see the admin verification queue.
  *
  * Every role that writes two tables does so inside a transaction, so a failure
  * halfway through can never leave a users row without its detail row.
@@ -30,7 +30,7 @@ class RegistrationService
     }
 
     /**
-     * Community members need no verification — they can sign in straight away.
+     * Community members need no verification - they can sign in straight away.
      * Their NIC scan is kept on file so an administrator can check it later.
      */
     public function registerCommunity(array $data, ?array $nicDocument): int
@@ -166,7 +166,7 @@ class RegistrationService
             throw $e;
         }
 
-        Logger::audit("{$role} account {$userId} registered ({$data['email']}) — awaiting verification");
+        Logger::audit("{$role} account {$userId} registered ({$data['email']}) - awaiting verification");
         $this->sendEmailVerification($userId, $data['email']);
 
         return $userId;

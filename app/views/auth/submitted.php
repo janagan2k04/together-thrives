@@ -16,7 +16,7 @@
       <div class="next-step">
         <span class="next-step__icon next-step__icon--blue"><?= icon('file-check') ?></span>
         <strong>We verify your details</strong>
-        <p>Our team reviews your documents within 2–3 business days.</p>
+        <p>Our team reviews your documents within 2-3 business days.</p>
       </div>
       <div class="next-step">
         <span class="next-step__icon next-step__icon--amber"><?= icon('bell') ?></span>

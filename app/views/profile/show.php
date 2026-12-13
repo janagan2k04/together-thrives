@@ -4,7 +4,7 @@
  *
  * The frame draws Username, Date of Birth, Gender and a full postal address.
  * None of those have columns on `users`, and the group ruled in week 2 that
- * unmapped Figma fields are dropped rather than faked — the same ruling that
+ * unmapped Figma fields are dropped rather than faked - the same ruling that
  * shortened the registration forms. The panels below are the columns that
  * exist, in the frame's order.
  */
@@ -44,7 +44,37 @@ $locales = ['en' => 'English', 'si' => 'සිංහල (Sinhala)', 'ta' => 'த
 <section class="panel" style="margin-bottom:var(--s-5)">
   <div class="panel__body">
     <div class="profile-head">
-      <span class="profile-head__photo"><?= e(mb_strtoupper(mb_substr($user['full_name'] ?? '?', 0, 1))) ?></span>
+      <?php /*
+        Its own form, and the only multipart one on this page - the details form
+        below posts to /profile and would otherwise have to be multipart too,
+        which is a change to every field on it for the sake of one.
+
+        The label wraps the photo, so clicking the picture opens the file
+        picker; the submit button appears once a file is chosen, and the shared
+        change handler in app.js prints the name and size underneath.
+      */ ?>
+      <form class="avatar-form" method="post" enctype="multipart/form-data"
+            action="<?= url('/profile/avatar') ?>">
+        <?= csrf_field() ?>
+        <label class="profile-head__photo" for="avatar" title="Change your profile photo">
+          <?php if (!empty($user['avatar_path'])): ?>
+            <img src="<?= url('/avatar/' . $user['id']) ?>" alt="">
+          <?php else: ?>
+            <?= e(mb_strtoupper(mb_substr($user['full_name'] ?? '?', 0, 1))) ?>
+          <?php endif; ?>
+          <span class="profile-head__photo-edit"><?= icon('upload-cloud') ?></span>
+          <input type="file" id="avatar" name="avatar" accept="image/png,image/jpeg,image/webp" hidden>
+        </label>
+        <div class="avatar-form__actions">
+          <button class="btn btn--outline btn--sm" type="submit">Save photo</button>
+        </div>
+      </form>
+      <?php if (!empty($user['avatar_path'])): ?>
+        <form method="post" action="<?= url('/profile/avatar/remove') ?>" class="avatar-form__remove">
+          <?= csrf_field() ?>
+          <button class="btn btn--ghost btn--sm" data-confirm="Remove your profile photo?">Remove</button>
+        </form>
+      <?php endif; ?>
 
       <div class="profile-head__main">
         <div class="profile-head__name">
@@ -127,16 +157,43 @@ $locales = ['en' => 'English', 'si' => 'සිංහල (Sinhala)', 'ta' => 'த
         </div>
 
         <div class="field">
-          <label class="field__label" for="city_id">City</label>
+          <label class="field__label" for="city_id">District</label>
           <select class="field__select" id="city_id" name="city_id">
-            <option value="">Select a city</option>
+            <option value="">Select a district</option>
             <?php foreach ($cities as $c): ?>
               <option value="<?= e($c['id']) ?>" <?= (string) ($user['city_id'] ?? '') === (string) $c['id'] ? 'selected' : '' ?>>
-                <?= e($c['name']) ?> — <?= e($c['district']) ?>
+                <?= e($c['name']) ?>
               </option>
             <?php endforeach; ?>
           </select>
         </div>
+
+        <?php /* DS and GN division, added 2026-08-27 by migration. Asked of a
+                 community member only: the other three roles hold a division
+                 rather than living in one, and their own profile table already
+                 records it - a GS officer's pair is in `grama_niladharis` and
+                 shows in Verified Details below. */ ?>
+        <?php if (role_is(ROLE_COMMUNITY)): ?>
+          <div class="field-row">
+            <div class="field <?= has_error('ds_division') ? 'field--invalid' : '' ?>">
+              <label class="field__label" for="ds_division">DS Division</label>
+              <input class="field__input" id="ds_division" name="ds_division"
+                     value="<?= old('ds_division', $user['ds_division'] ?? '') ?>"
+                     placeholder="Divisional Secretariat">
+              <span class="field__error"><?= error_for('ds_division') ?></span>
+            </div>
+            <div class="field <?= has_error('gn_division') ? 'field--invalid' : '' ?>">
+              <label class="field__label" for="gn_division">GS Division</label>
+              <input class="field__input" id="gn_division" name="gn_division"
+                     value="<?= old('gn_division', $user['gn_division'] ?? '') ?>"
+                     placeholder="Grama Niladhari division">
+              <span class="field__error"><?= error_for('gn_division') ?></span>
+            </div>
+          </div>
+          <span class="field__hint">
+            Used when a Grama Niladhari letter is checked against the division you live in.
+          </span>
+        <?php endif; ?>
       </div>
     </section>
   </div>
@@ -151,7 +208,7 @@ $locales = ['en' => 'English', 'si' => 'සිංහල (Sinhala)', 'ta' => 'த
             <?php if (in_array($key, ['id', 'user_id', 'document_path', 'logo_path', 'created_at', 'updated_at', 'deleted_at', 'verified_by'], true)) continue; ?>
             <div>
               <dt><?= e(ucwords(str_replace('_', ' ', $key))) ?></dt>
-              <dd><?= $value === null || $value === '' ? '—' : e((string) $value) ?></dd>
+              <dd><?= $value === null || $value === '' ? '-' : e((string) $value) ?></dd>
             </div>
           <?php endforeach; ?>
         </dl>
@@ -165,8 +222,3 @@ $locales = ['en' => 'English', 'si' => 'සිංහල (Sinhala)', 'ta' => 'த
   </div>
 </form>
 
-<p class="sample-note" style="margin-top:var(--s-5)">
-  <?= icon('help-circle') ?>
-  Saving arrives with the account backend. The form validates and bounces back — it does not
-  write to your row yet.
-</p>

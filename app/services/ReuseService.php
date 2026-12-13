@@ -12,7 +12,7 @@ use Models\Reuse\ReuseItem;
  *
  * A listing is a row in `reuse_items` plus zero or more rows in `item_images`,
  * and the photos are files on disk as well. Moving a file cannot be rolled
- * back, so photos are stored first and deleted again if the insert fails —
+ * back, so photos are stored first and deleted again if the insert fails -
  * the same shape RegistrationService uses for proof documents.
  */
 class ReuseService
@@ -48,7 +48,10 @@ class ReuseService
                     'quantity'       => (int) $data['quantity'],
                     'city_id'        => (int) $data['city_id'],
                     'pickup_note'    => ($data['pickup_note'] ?? '') ?: null,
-                    'status'         => ITEM_AVAILABLE,
+                    // Not ITEM_AVAILABLE. Every post on the platform waits for
+                    // an administrator; reuse was the last module publishing on
+                    // save. ContentVerificationService moves it on.
+                    'status'         => ITEM_PENDING,
                 ]);
 
                 $this->attachPhotos($itemId, $paths, true);
@@ -66,16 +69,26 @@ class ReuseService
      * Edit an existing listing. New photos are added to the ones already there;
      * the donor removes old ones explicitly through $removeImageIds.
      *
-     * @param array $removeImageIds ids from the edit form — checked against the item
+     * An approved listing goes back to `pending` on save - the title, condition
+     * and photos are exactly what the administrator checked, so letting an edit
+     * through silently would publish unreviewed content. The same rule the
+     * other three modules apply. A listing that already found a recipient
+     * (`reserved` / `donated`) is left alone: sending it back to the queue
+     * would strip a decision that has already been acted on.
+     *
+     * @param array $removeImageIds ids from the edit form - checked against the item
      */
     public function update(int $itemId, array $data, array $photos, array $removeImageIds = []): void
     {
+        $current = $this->items->findAny($itemId);
+        $requeue = $current && in_array($current['status'], [ITEM_AVAILABLE, ITEM_REJECTED], true);
+
         $paths = $this->storePhotos($photos);
         $dropped = [];
 
         try {
-            $dropped = Database::transaction(function () use ($itemId, $data, $paths, $removeImageIds) {
-                $this->items->update($itemId, [
+            $dropped = Database::transaction(function () use ($itemId, $data, $paths, $removeImageIds, $requeue) {
+                $columns = [
                     'category_id'    => (int) $data['category_id'],
                     'title'          => $data['title'],
                     'description'    => $data['description'],
@@ -83,7 +96,12 @@ class ReuseService
                     'quantity'       => (int) $data['quantity'],
                     'city_id'        => (int) $data['city_id'],
                     'pickup_note'    => ($data['pickup_note'] ?? '') ?: null,
-                ]);
+                ];
+                if ($requeue) {
+                    $columns['status'] = ITEM_PENDING;
+                }
+
+                $this->items->update($itemId, $columns);
 
                 $dropped = $this->detachPhotos($itemId, $removeImageIds);
 
@@ -100,7 +118,7 @@ class ReuseService
             throw $e;
         }
 
-        // Only once the rows are gone for good — a rolled-back transaction must
+        // Only once the rows are gone for good - a rolled-back transaction must
         // not leave the listing pointing at files that were already unlinked.
         $this->discard($dropped);
     }
@@ -124,7 +142,10 @@ class ReuseService
     {
         Database::transaction(function () use ($itemId) {
             $this->items->restore($itemId);
-            $this->items->update($itemId, ['status' => ITEM_AVAILABLE]);
+            // Back to the queue, not straight back to the grid. A withdrawn
+            // listing may never have been approved in the first place, and this
+            // way relist cannot be used to put rejected content back in public.
+            $this->items->update($itemId, ['status' => ITEM_PENDING]);
         });
 
         Logger::audit("Reuse item {$itemId} relisted");
@@ -143,7 +164,7 @@ class ReuseService
             return [];
         }
 
-        // Single-file input — already the right shape.
+        // Single-file input - already the right shape.
         if (!is_array($field['name'])) {
             return $field['error'] === UPLOAD_ERR_NO_FILE ? [] : [$field];
         }

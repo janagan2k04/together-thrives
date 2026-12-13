@@ -2,6 +2,7 @@
 namespace Controllers;
 
 use Core\Auth;
+use Core\Config;
 use Core\Controller;
 use Core\Request;
 use Core\Session;
@@ -15,18 +16,6 @@ use Services\RegistrationService;
  */
 class AuthController extends Controller
 {
-    /** Left-hand brand panel shown beside the sign-in form. */
-    private const SIGN_IN_BENEFITS = [
-        ['users', 'green', 'Join Community Efforts',
-         'Be part of cleanup drives, donation campaigns and more.'],
-        ['droplet', 'red', 'Save Lives',
-         'Support blood donation and emergency relief initiatives.'],
-        ['gift', 'amber', 'Give & Receive',
-         'Donate items or funds and help those who need them most.'],
-        ['shield-check', 'blue', 'Safe & Verified',
-         'A secure platform with verified users and organizations.'],
-    ];
-
     private const COMMUNITY_BENEFITS = [
         ['users', 'green', 'Join Community Efforts',
          'Participate in cleanups, donation drives and awareness campaigns.'],
@@ -71,6 +60,22 @@ class AuthController extends Controller
          'See how many donations each campaign brought in.'],
     ];
 
+    /**
+     * The accounts seeded by database/seeds/seed.sql, listed on the sign-in page
+     * so a marker can get into any role without being told the passwords.
+     * Hard-coded rather than queried: the page must never read password material
+     * out of `users`, and these plaintexts only exist in the seed file anyway.
+     * Shown only when config `demo_accounts` is on. Keep in step with the seed.
+     */
+    private const DEMO_ACCOUNTS = [
+        ['Platform Admin',              'Administrator',    'admin@togetherthrives.com', 'Password@123'],
+        ['Keerthy Ganesh',              'Community Member', 'keerthy@test.com',          'Password@123'],
+        ['Janindu Perera',              'Community Member', 'janindu@test.com',          'Password@123'],
+        ['Hope Foundation Lanka',       'Organization',     'hope@test.com',             'Password@123'],
+        ['Ajmal Riyaz',                 'Grama Niladhari',  'ajmal@test.com',            'Password@123'],
+        ['National Blood Bank Colombo', 'Blood Bank',       'bank@test.com',             'Password@123'],
+    ];
+
     private RegistrationService $registration;
     private EmailVerificationService $emailVerification;
 
@@ -84,11 +89,13 @@ class AuthController extends Controller
 
     public function showLogin(): void
     {
+        // No asideBenefits here: the demo account list takes over the foot of the
+        // brand panel. With DEMO_ACCOUNTS=false the panel is simply title + lede.
         $this->view('auth.login', [
-            'title'         => 'Sign In',
-            'asideTitle'    => 'Welcome back!',
-            'asideLede'     => 'Sign in to your account and continue making a positive impact in your community.',
-            'asideBenefits' => self::SIGN_IN_BENEFITS,
+            'title'        => 'Sign In',
+            'asideTitle'   => 'Welcome back!',
+            'asideLede'    => 'Sign in to your account and continue making a positive impact in your community.',
+            'demoAccounts' => Config::get('demo_accounts') ? self::DEMO_ACCOUNTS : [],
         ], 'auth');
     }
 
@@ -121,7 +128,7 @@ class AuthController extends Controller
 
     // ----------------------------------------------------------- registration
 
-    /** Standalone account-type chooser — the same four cards as the landing page. */
+    /** Standalone account-type chooser - the same four cards as the landing page. */
     public function chooseType(): void
     {
         $this->view('auth.choose-type', ['title' => 'Create an Account'], 'guest');
@@ -146,7 +153,6 @@ class AuthController extends Controller
             'phone'            => 'required|phone_lk',
             'password'         => 'required|password',
             'password_confirm' => 'required|matches:password',
-            'terms'            => 'accepted',
         ]);
 
         $this->withDocument(
@@ -154,7 +160,7 @@ class AuthController extends Controller
             'Please upload your NIC so we can verify your identity.'
         );
 
-        Session::flash('success', 'Your account is ready — please sign in.');
+        Session::flash('success', 'Your account is ready - please sign in.');
         $this->redirect('/login');
     }
 
@@ -182,7 +188,6 @@ class AuthController extends Controller
             'description'      => 'required|max:300',
             'password'         => 'required|password',
             'password_confirm' => 'required|matches:password',
-            'terms'            => 'accepted',
         ]);
 
         $this->submitPending(
@@ -221,7 +226,6 @@ class AuthController extends Controller
             'gn_division'      => 'required|max:120',
             'password'         => 'required|password',
             'password_confirm' => 'required|matches:password',
-            'terms'            => 'accepted',
         ]);
 
         $this->submitPending(
@@ -252,7 +256,6 @@ class AuthController extends Controller
             'phone'            => 'required|phone_lk',
             'password'         => 'required|password',
             'password_confirm' => 'required|matches:password',
-            'terms'            => 'accepted',
         ]);
 
         $this->submitPending(
@@ -265,7 +268,7 @@ class AuthController extends Controller
      * Redeem a confirmation link. Reachable signed in or signed out, because the
      * link is usually opened from a mail client in a different browser.
      *
-     * An invalid token is not an error page — the visitor did nothing wrong, and
+     * An invalid token is not an error page - the visitor did nothing wrong, and
      * a 404 here reads as if the whole site is broken.
      */
     public function verifyEmail(string $token): void
@@ -298,7 +301,7 @@ class AuthController extends Controller
 
     /**
      * Every registration form requires one uploaded document. It is mandatory,
-     * and FileUploader rejects the wrong type or size by throwing — turn that
+     * and FileUploader rejects the wrong type or size by throwing - turn that
      * into a form error rather than a 500 page. Returns normally on success.
      */
     private function withDocument(callable $register, string $missingDocMessage): void
@@ -318,7 +321,7 @@ class AuthController extends Controller
             // or a database fault would be shown to the visitor as a form error.
             throw $e;
         } catch (\RuntimeException $e) {
-            // FileUploader rejected the file — wrong type or too large.
+            // FileUploader rejected the file - wrong type or too large.
             Session::flashInput(Request::all(), ['document' => [$e->getMessage()]]);
             Session::flash('error', $e->getMessage());
             $this->back();

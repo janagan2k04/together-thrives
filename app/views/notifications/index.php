@@ -1,11 +1,9 @@
 <?php
 /**
- * "Notifications" — the same layout for every role, matching
+ * "Notifications" - the same layout for every role, matching
  * Notification-All_Org.svg and the community and admin variants.
  */
 require_once APP_PATH . '/views/partials/icons.php';
-
-$filters = ['All', 'Unread', 'Campaigns', 'Donations', 'Volunteers', 'Verification'];
 ?>
 
 <div class="page-head">
@@ -29,23 +27,23 @@ $filters = ['All', 'Unread', 'Campaigns', 'Donations', 'Volunteers', 'Verificati
 </div>
 
 <div class="chip-row">
-  <?php foreach ($filters as $i => $f): ?>
-    <button type="button" class="chip<?= $i === 0 ? ' is-active' : '' ?>"><?= e($f) ?></button>
+  <?php foreach ($filters as $key => $label): ?>
+    <a class="chip<?= $category === $key ? ' is-active' : '' ?>"
+       href="<?= url('/notifications' . ($key ? '?category=' . $key : '')) ?>"><?= e($label) ?></a>
   <?php endforeach; ?>
 </div>
 
-<?php if (!$isReal): ?>
-  <p class="sample-note">
-    <?= icon('help-circle') ?>
-    This account has no notifications yet, so the Figma content is shown. Real notifications
-    appear here the moment an administrator decides on your account or someone answers one of
-    your requests.
-  </p>
-<?php endif; ?>
-
 <div class="panel">
   <?php if (!$groups): ?>
-    <div class="empty-state">Nothing here yet.</div>
+    <div class="empty-state">
+      <?php if ($category !== ''): ?>
+        <p>Nothing under <?= e(strtolower($filters[$category])) ?>.</p>
+        <a class="btn btn--outline" href="<?= url('/notifications') ?>">Show all</a>
+      <?php else: ?>
+        <p>Nothing here yet. You are told when a campaign you posted is approved, when somebody
+           joins one, and when a request of yours moves.</p>
+      <?php endif; ?>
+    </div>
   <?php else: ?>
     <?php foreach ($groups as [$heading, $items]): ?>
       <div class="notif-group">

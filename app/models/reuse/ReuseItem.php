@@ -7,7 +7,7 @@ use Core\Model;
 /**
  * A reusable item a member is giving away.
  *
- * Note the column is `item_condition`, not `condition` — CONDITION is a
+ * Note the column is `item_condition`, not `condition` - CONDITION is a
  * reserved word in MySQL 8, which is why schema.sql spells it that way.
  */
 class ReuseItem extends Model
@@ -28,16 +28,32 @@ class ReuseItem extends Model
 
     /** Labels for the status ENUM, as the cards in the design show them. */
     public const STATUSES = [
+        ITEM_PENDING   => 'Awaiting Approval',
         ITEM_AVAILABLE => 'Available',
         ITEM_RESERVED  => 'Pending',
         ITEM_DONATED   => 'Donated',
         ITEM_REMOVED   => 'Removed',
+        ITEM_REJECTED  => 'Rejected',
     ];
+
+    /**
+     * The only statuses a listing may be shown to the public in.
+     *
+     * `reserved` is here because the browse grid draws a Reserved badge on a
+     * listing that has found a recipient but not yet changed hands - hiding it
+     * would make the item look withdrawn. `pending`, `rejected` and `removed`
+     * are never public: the first two have not been approved, the third was
+     * taken down.
+     */
+    public const PUBLIC_STATUSES = [ITEM_AVAILABLE, ITEM_RESERVED, ITEM_DONATED];
+
+    /** What an administrator sees in the content queue, per tab. */
+    public const QUEUE_STATUSES = [ITEM_PENDING, ITEM_AVAILABLE, ITEM_REJECTED];
 
     /**
      * Public browse list. Withdrawn listings never appear, whoever is asking.
      *
-     * "Nearest to me" is in the Figma sort menu but not offered here — the
+     * "Nearest to me" is in the Figma sort menu but not offered here - the
      * schema stores a city, not coordinates, so there is nothing to sort by.
      */
     public function browse(array $filters = [], int $limit = PER_PAGE, int $offset = 0): array
@@ -84,7 +100,7 @@ class ReuseItem extends Model
      * One listing with everything the detail page prints.
      *
      * Withdrawing soft deletes the row, so the detail page has to be able to
-     * load a deleted one — it is still the donor's own listing, and only the
+     * load a deleted one - it is still the donor's own listing, and only the
      * caller knows whether the viewer is that donor. Pass true and check.
      */
     public function findDetail(int $id, bool $includeWithdrawn = false): ?array
@@ -95,7 +111,7 @@ class ReuseItem extends Model
             "SELECT i.*, c.name AS category, ct.name AS city, d.name AS district,
                     u.full_name AS donor_name, u.email AS donor_email,
                     u.role AS donor_role, u.status AS donor_status,
-                    u.created_at AS donor_joined,
+                    u.created_at AS donor_joined, u.avatar_path AS donor_avatar,
                     (SELECT COUNT(*) FROM reuse_items x
                       WHERE x.donor_id = i.donor_id
                         AND x.status = ?
@@ -149,9 +165,11 @@ class ReuseItem extends Model
         );
     }
 
-    /** "Similar items" strip on the detail page — same category, not this one. */
+    /** "Similar items" strip on the detail page - same category, not this one. */
     public function similar(int $categoryId, int $excludeId, int $limit = 4): array
     {
+        $ph = implode(',', array_fill(0, count(self::PUBLIC_STATUSES), '?'));
+
         return Database::all(
             "SELECT i.id, i.title, i.status, c.name AS category, ct.name AS city, i.created_at,
                     (SELECT im.id FROM item_images im
@@ -161,10 +179,10 @@ class ReuseItem extends Model
                JOIN item_categories c ON c.id = i.category_id
                JOIN cities ct         ON ct.id = i.city_id
               WHERE i.category_id = ? AND i.id <> ?
-                AND i.status <> ? AND i.deleted_at IS NULL
+                AND i.status IN ({$ph}) AND i.deleted_at IS NULL
            ORDER BY i.created_at DESC
               LIMIT " . (int) $limit,
-            [$categoryId, $excludeId, ITEM_REMOVED]
+            array_merge([$categoryId, $excludeId], self::PUBLIC_STATUSES)
         );
     }
 
@@ -189,7 +207,7 @@ class ReuseItem extends Model
 
     /**
      * The figures across the top of the public donor profile. Everything here
-     * is counted from real rows — there are no placeholder numbers.
+     * is counted from real rows - there are no placeholder numbers.
      */
     public function donorStats(int $donorId): array
     {
@@ -222,11 +240,19 @@ class ReuseItem extends Model
 
     // ---------- filter helpers ----------
 
-    /** Shared WHERE for browse() and browseCount(), so paging cannot drift. */
+    /**
+     * Shared WHERE for browse() and browseCount(), so paging cannot drift.
+     *
+     * An allowlist, not a deny list. It used to read `status <> 'removed'`,
+     * which meant every state added to the ENUM later was public by default -
+     * and `pending` and `rejected`, added 2026-08-18, are exactly the two that
+     * must not be. Naming what may be shown fails closed instead.
+     */
     private function browseWhere(array $filters): array
     {
-        $sql    = 'i.deleted_at IS NULL AND i.status <> ?';
-        $params = [ITEM_REMOVED];
+        $ph     = implode(',', array_fill(0, count(self::PUBLIC_STATUSES), '?'));
+        $sql    = "i.deleted_at IS NULL AND i.status IN ({$ph})";
+        $params = self::PUBLIC_STATUSES;
 
         if (!empty($filters['category_id'])) {
             $sql .= ' AND i.category_id = ?';
@@ -254,7 +280,7 @@ class ReuseItem extends Model
         return [$sql, $params];
     }
 
-    /** Sort keys come from a fixed list — never interpolate user input here. */
+    /** Sort keys come from a fixed list - never interpolate user input here. */
     private function orderFor(string $sort): string
     {
         return match ($sort) {

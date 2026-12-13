@@ -3,15 +3,18 @@ namespace Controllers;
 
 use Core\Controller;
 use Core\Database;
-use Services\SampleData;
 
 /**
- * The public organization directory — "Organizations" in every sidebar.
+ * The public organization directory - "Organizations" in every sidebar.
  *
- * Real verified organizations are listed first. Only one or two exist while the
- * group is testing, and a two-row directory shows nothing about the design, so
- * the Figma entries follow them marked as samples. Delete the second half of
- * `index()` once the platform has real organizations to list.
+ * Real rows only since 2026-08-27. Six Figma organizations used to follow the
+ * real ones marked "sample"; a directory of institutions that do not exist is a
+ * claim, not a placeholder, and it is the same complaint the dashboards had.
+ *
+ * `u.role = ROLE_ORGANIZATION` matters: a Grama Niladhari officer is given an
+ * `organizations` profile row the first time they host a campaign, because
+ * `cleanup_events.organization_id` is foreign-keyed to that table. That row is a
+ * campaign owner, not an NGO, and it has no business in a public directory.
  */
 class OrganizationController extends Controller
 {
@@ -23,9 +26,10 @@ class OrganizationController extends Controller
              FROM organizations o
              JOIN users u ON u.id = o.user_id
              LEFT JOIN cities c ON c.id = o.city_id
-             WHERE o.deleted_at IS NULL AND u.deleted_at IS NULL AND u.status = ?
+             WHERE o.deleted_at IS NULL AND u.deleted_at IS NULL
+               AND u.status = ? AND u.role = ?
              ORDER BY o.org_name ASC",
-            [STATUS_ACTIVE]
+            [STATUS_ACTIVE, ROLE_ORGANIZATION]
         );
 
         $real = array_map(fn($o) => [
@@ -36,17 +40,10 @@ class OrganizationController extends Controller
             'tags'       => [ucwords(str_replace('_', ' ', $o['org_type']))],
             'city'       => $o['city'] ?: 'Sri Lanka',
             'site'       => $o['website'] ?: '',
-            'volunteers' => '—',
-            'activities' => '—',
+            'volunteers' => '-',
+            'activities' => '-',
             'type'       => ucwords(str_replace('_', ' ', $o['org_type'])),
-            'sample'     => false,
         ], $rows);
-
-        $samples = array_map(function ($o) {
-            $o['id']     = 's' . $o['id'];
-            $o['sample'] = true;
-            return $o;
-        }, SampleData::organizations());
 
         // web.php declares /organizations inside its `auth` group, so this is
         // always the signed-in shell. If the group later opens the directory to
@@ -55,16 +52,13 @@ class OrganizationController extends Controller
         // for the guest layout.
         $this->view('organizations.index', [
             'title'         => 'Organizations',
-            'organizations' => array_merge($real, $samples),
-            'realCount'     => count($real),
+            'organizations' => $real,
         ]);
     }
 
     public function show(string $id): void
     {
-        $org = str_starts_with($id, 's')
-            ? $this->sample((int) substr($id, 1))
-            : $this->real((int) $id);
+        $org = $this->real((int) $id);
 
         if (!$org) {
             $this->abort(404, 'Organization not found.');
@@ -76,18 +70,6 @@ class OrganizationController extends Controller
         ]);
     }
 
-    private function sample(int $id): ?array
-    {
-        foreach (SampleData::organizations() as $o) {
-            if ($o['id'] === $id) {
-                $o['id']     = 's' . $o['id'];
-                $o['sample'] = true;
-                return $o;
-            }
-        }
-        return null;
-    }
-
     private function real(int $id): ?array
     {
         $o = Database::one(
@@ -95,8 +77,9 @@ class OrganizationController extends Controller
              FROM organizations o
              JOIN users u ON u.id = o.user_id
              LEFT JOIN cities c ON c.id = o.city_id
-             WHERE o.id = ? AND o.deleted_at IS NULL AND u.deleted_at IS NULL LIMIT 1",
-            [$id]
+             WHERE o.id = ? AND o.deleted_at IS NULL AND u.deleted_at IS NULL
+               AND u.role = ? LIMIT 1",
+            [$id, ROLE_ORGANIZATION]
         );
         if (!$o || $o['status'] !== STATUS_ACTIVE) {
             return null;
@@ -110,14 +93,13 @@ class OrganizationController extends Controller
             'tags'       => [ucwords(str_replace('_', ' ', $o['org_type']))],
             'city'       => $o['city'] ?: 'Sri Lanka',
             'site'       => $o['website'] ?: '',
-            'volunteers' => '—',
-            'activities' => '—',
+            'volunteers' => '-',
+            'activities' => '-',
             'type'       => ucwords(str_replace('_', ' ', $o['org_type'])),
             'email'      => $o['email'],
             'phone'      => $o['phone'],
             'address'    => $o['address'],
             'reg'        => $o['reg_number'],
-            'sample'     => false,
         ];
     }
 }

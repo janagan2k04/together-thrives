@@ -2,8 +2,8 @@
 /**
  * Sandbox card checkout, shared by every module that takes money.
  *
- * The card fields are the ones the interim brief lists — cardholder, number,
- * expiry, CVV, billing address — and nothing is submitted anywhere. The inputs
+ * The card fields are the ones the interim brief lists - cardholder, number,
+ * expiry, CVV, billing address - and nothing is submitted anywhere. The inputs
  * carry `autocomplete="off"` so a real card is never remembered by the browser
  * on a form that cannot possibly need it.
  */
@@ -17,7 +17,7 @@ require_once APP_PATH . '/views/partials/icons.php';
     <h1>Checkout</h1>
     <p><?= e($purpose) ?></p>
   </div>
-  <span class="badge badge--pending">Sandbox — no card is charged</span>
+  <span class="badge badge--pending">Sandbox - no card is charged</span>
 </div>
 
 <div class="split">
@@ -39,7 +39,7 @@ require_once APP_PATH . '/views/partials/icons.php';
           <label class="field__label" for="card_number">Card Number</label>
           <input class="field__input" id="card_number" name="card_number" inputmode="numeric"
                  autocomplete="off" placeholder="4242 4242 4242 4242" value="<?= old('card_number') ?>">
-          <span class="field__hint">Sandbox mode — use any 16 digits.</span>
+          <span class="field__hint">Sandbox mode - use any 16 digits.</span>
           <span class="field__error"><?= error_for('card_number') ?></span>
         </div>
 

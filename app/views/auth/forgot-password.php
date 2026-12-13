@@ -31,7 +31,7 @@
 
   <?php if (!empty($devLink)): ?>
     <div class="dev-link">
-      <strong>Development only — no mail is sent yet</strong>
+      <strong>Development only - no mail is sent yet</strong>
       This link is also written to <code>storage/logs/app.log</code>.
       <a href="<?= e($devLink) ?>"><?= e($devLink) ?></a>
     </div>

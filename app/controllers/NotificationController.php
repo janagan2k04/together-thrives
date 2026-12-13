@@ -1,20 +1,24 @@
 <?php
 namespace Controllers;
 
-use Core\Auth;
 use Core\Controller;
+use Core\Request;
 use Core\Session;
 use Models\Notification;
-use Services\SampleData;
 
 /**
  * The notifications screen, shared by every signed-in role.
  *
- * Real rows already exist for this table — week 2's verification queue writes
- * one on every approval and rejection, and the reuse request flow writes them
- * on both sides of a handover. Those are shown when the account has any.
- * A brand new account would otherwise land on an empty screen that tells the
- * examiner nothing, so the Figma content is shown as a labelled sample instead.
+ * Every row is real. The verification queue writes one on each decision, and so
+ * now does every flow that involves two people: a volunteer joining a campaign
+ * and the organiser confirming them, a donor reserving an item and the requester
+ * confirming it arrived, a donation paid, a screening form submitted, a reuse
+ * item requested and handed over.
+ *
+ * A new account sees an empty screen, which is the true answer to "what has
+ * happened on your account". It used to be filled with the Figma's content
+ * instead, which meant a brand new account was shown four things that had never
+ * happened to it.
  */
 class NotificationController extends Controller
 {
@@ -24,14 +28,22 @@ class NotificationController extends Controller
 
     public function index(): void
     {
-        $id   = (int) auth()['id'];
-        $rows = $this->notifications->forUser($id, 40);
+        $id       = (int) auth()['id'];
+        $category = (string) Request::get('category', '');
+        if (!isset(self::ICONS[$category])) {
+            $category = '';
+        }
+
+        $rows = $this->notifications->forUser($id, 40, $category ?: null);
 
         $this->view('notifications.index', [
-            'title'   => 'Notifications',
-            'groups'  => $rows ? $this->group($rows) : SampleData::notifications(Auth::role()),
-            'isReal'  => (bool) $rows,
-            'unread'  => $this->notifications->unreadCount($id),
+            'title'    => 'Notifications',
+            'groups'   => $this->group($rows),
+            'unread'   => $this->notifications->unreadCount($id),
+            'category' => $category,
+            // The filter chips: one per `notifications.category` ENUM value, so
+            // the list on screen cannot drift from what the column accepts.
+            'filters'  => self::FILTERS,
         ]);
     }
 
@@ -42,10 +54,7 @@ class NotificationController extends Controller
         $this->redirect('/notifications');
     }
 
-    /**
-     * Real rows into the same shape the sample uses, so the view has one
-     * loop rather than two branches: [[heading, [item, …]], …].
-     */
+    /** Rows grouped by day for the view: [[heading, [item, …]], …]. */
     private function group(array $rows): array
     {
         $buckets = ['Today' => [], 'Yesterday' => [], 'Earlier' => []];
@@ -73,6 +82,17 @@ class NotificationController extends Controller
             array_values(array_filter(array_keys($buckets), fn($k) => $buckets[$k] !== []))
         );
     }
+
+    /** The filter chips, labelled as a person would say them. */
+    private const FILTERS = [
+        ''             => 'All',
+        'campaign'     => 'Campaigns',
+        'donation'     => 'Donations',
+        'volunteer'    => 'Volunteering',
+        'blood'        => 'Blood',
+        'verification' => 'Verification',
+        'system'       => 'System',
+    ];
 
     /** Maps the notifications.category ENUM onto the icon set. */
     private const ICONS = [

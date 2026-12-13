@@ -1,12 +1,12 @@
 /* =========================================================
-   Blood Donation — Member 3.
+   Blood Donation - Member 3.
 
    Covers the community hub, camp and critical-request detail,
    the medical screening form, the organiser's campaign list and
    detail, the create/edit form, and the appreciation certificate.
 
    Tokens only. Red is this module's accent, the way green is the
-   platform's and purple is the admin's — all three already exist
+   platform's and purple is the admin's - all three already exist
    in base/variables.css, so nothing new is introduced here.
    ========================================================= */
 
@@ -30,7 +30,7 @@
 
 /* ---------- "Your Impact" strip ---------- */
 .impact-strip {
-  display: inline-flex; gap: var(--s-3); padding: var(--s-4);
+  display: inline-flex; flex-wrap: wrap; gap: var(--s-3); padding: var(--s-4);
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
   margin-bottom: var(--s-5);
 }
@@ -51,12 +51,15 @@
   display: flex; align-items: center; gap: var(--s-6);
   border-bottom: 1px solid var(--line-2); margin-bottom: var(--s-5);
 }
-.blood-tabs a {
+/* :not(.btn) - the call-to-action at the end of the bar is an anchor too, and
+   without this it inherits the tab's padding and muted colour. */
+.blood-tabs a:not(.btn) {
   padding: 0 0 12px; border-bottom: 2px solid transparent;
   font-size: var(--fs-base); font-weight: 600; color: var(--muted);
 }
-.blood-tabs a:hover { color: var(--ink-2); }
+.blood-tabs a:not(.btn):hover { color: var(--ink-2); }
 .blood-tabs a.is-active { color: var(--red); border-bottom-color: var(--red); }
+.blood-tabs .btn { margin-bottom: 8px; }
 .blood-tabs__spacer { flex: 1; }
 
 /* ---------- blood group markers ---------- */
@@ -66,6 +69,7 @@
   display: grid; place-items: center;
   font-size: var(--fs-sm); font-weight: 700;
 }
+.group-dot .icon { width: 19px; height: 19px; }
 .group-tag {
   display: inline-block; padding: 2px 10px; border-radius: var(--r-pill);
   background: var(--red-tint); color: var(--red);
@@ -73,16 +77,14 @@
 }
 .group-big { font-size: var(--fs-3xl); font-weight: 700; color: var(--red); line-height: 1; }
 
-/* ---------- section cards (pastel icon square + title/sub) ---------- */
+/* ---------- section cards (title/sub) ----------
+   The pastel square that used to sit before every heading came off on
+   2026-09-13: it carried no icon and no meaning, only colour. */
 .sec {
   background: var(--surface); border: 1px solid var(--line);
   border-radius: var(--r-lg); overflow: hidden;
 }
 .sec__head { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4) var(--s-5); }
-.sec__ico { width: 30px; height: 30px; flex: none; border-radius: var(--r-sm); background: var(--red-tint); }
-.sec__ico--green { background: var(--green-tint); }
-.sec__ico--amber { background: var(--amber-tint); }
-.sec__ico--blue  { background: var(--blue-tint); }
 .sec__head strong { display: block; font-size: var(--fs-lg); font-weight: 700; color: var(--ink); }
 .sec__head small  { display: block; margin-top: 1px; font-size: var(--fs-sm); color: var(--muted-3); }
 .sec__head .sec__spacer { flex: 1; }
@@ -122,6 +124,7 @@
 .countdown--green { border-color: var(--green); color: var(--green-dark); background: var(--green-tint); }
 .countdown--amber { border-color: var(--amber); color: var(--amber-dark); background: var(--amber-tint); }
 .countdown--blue  { border-color: var(--blue);  color: var(--blue);       background: var(--blue-tint); }
+.countdown--red   { border-color: var(--red);   color: var(--red-dark);   background: var(--red-tint); }
 
 /* ---------- critical request cards ---------- */
 .crit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
@@ -141,11 +144,17 @@
 .priority--red   { background: var(--red-tint);   color: var(--red-dark); }
 .priority--amber { background: var(--amber-tint); color: var(--amber-dark); }
 
-/* red primary button — this module's call to action */
+/* red primary button - this module's call to action */
 .btn--blood { background: var(--red); border: 1px solid var(--red); color: #fff; }
 .btn--blood:hover { background: var(--red-dark); border-color: var(--red-dark); }
 .btn--amber { background: var(--amber); border: 1px solid var(--amber); color: #fff; }
 .btn--amber:hover { background: var(--amber-dark); border-color: var(--amber-dark); }
+
+/* components/ui.css lays .alert out as a row, which is right for a one-line
+   notice. These carry a heading over a sentence, so they stack. */
+.alert--stack { display: block; }
+.alert--stack strong { display: block; }
+.alert--stack p { margin-top: 3px; }
 
 /* ---------- registration progress ---------- */
 .progress { height: 8px; border-radius: var(--r-pill); background: var(--surface-3); overflow: hidden; }
@@ -172,34 +181,54 @@
 }
 
 /* ---------- organiser: campaign list ---------- */
-.camp-table { width: 100%; border-collapse: collapse; }
+/* The organiser's posted-campaign table. Sized up on 2026-09-18: every cell on
+   it was --fs-xs or --fs-sm, which is footnote size for the screen an organiser
+   runs their camps from. Column widths are fixed so the five columns line up
+   down the table instead of being re-measured per row by the content. */
+.camp-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.camp-table col.camp-col--details  { width: 34%; }
+.camp-table col.camp-col--status   { width: 12%; }
+.camp-table col.camp-col--schedule { width: 20%; }
+.camp-table col.camp-col--reach    { width: 20%; }
+.camp-table col.camp-col--actions  { width: 14%; }
 .camp-table th {
   padding: 12px var(--s-4); text-align: left; background: var(--surface-2);
   border-bottom: 1px solid var(--line-2);
-  font-size: var(--fs-xs); font-weight: 700; letter-spacing: .03em;
+  font-size: var(--fs-sm); font-weight: 700; letter-spacing: .03em;
   text-transform: uppercase; color: var(--muted-3);
 }
+/* `table-layout: fixed` above stops a cell widening for its content, so a long
+   unbroken venue name would spill out of the column rather than wrap. */
 .camp-table td { padding: var(--s-4); border-bottom: 1px solid var(--line-2); vertical-align: top;
-                 font-size: var(--fs-sm); color: var(--ink-2); }
+                 font-size: var(--fs-base); color: var(--ink-2); overflow-wrap: anywhere; }
 .camp-table tr:last-child td { border-bottom: 0; }
 .camp-cell { display: flex; gap: var(--s-3); }
 .camp-cell__body h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-                      font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
-.camp-cell__where { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px;
-                    font-size: var(--fs-xs); color: var(--muted-3); }
-.camp-cell__where .icon { width: 13px; height: 13px; }
-.camp-cell__blurb { margin-top: 6px; font-size: var(--fs-xs); color: var(--muted); max-width: 34ch; }
+                      font-size: var(--fs-lg); font-weight: 700; color: var(--ink);
+                      line-height: 1.35; }
+.camp-cell__where { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px;
+                    font-size: var(--fs-sm); color: var(--muted-3); line-height: 1.45; }
+.camp-cell__where .icon { width: 15px; height: 15px; margin-top: 2px; }
+.camp-cell__blurb { margin-top: 8px; font-size: var(--fs-sm); color: var(--muted);
+                    line-height: 1.5; }
 
-.period-list { display: grid; gap: 5px; }
-.period-list div { display: flex; gap: 6px; font-size: var(--fs-xs); }
-.period-list dt { color: var(--muted-3); min-width: 62px; }
+/* Label and value on one baseline, with the labels in a column of their own so
+   Date, Time and Target read down the cell rather than each starting wherever
+   the row above happened to end. */
+.period-list { display: grid; gap: 7px; }
+.period-list div { display: grid; grid-template-columns: 62px 1fr; gap: 8px;
+                   align-items: baseline; font-size: var(--fs-sm); }
+.period-list dt { color: var(--muted-3); }
 .period-list dd { color: var(--ink-2); font-weight: 600; }
 
-.reach { display: grid; gap: 8px; }
-.reach div { display: flex; align-items: center; gap: 8px; }
-.reach .icon { width: 15px; height: 15px; color: var(--muted-3); flex: none; }
-.reach strong { font-size: var(--fs-sm); color: var(--ink); }
-.reach small  { font-size: var(--fs-xs); color: var(--muted-3); }
+/* Same shape as the schedule cell beside it: the figure in a fixed column, the
+   label after it, so the three numbers stack in a straight line. */
+.reach { display: grid; gap: 7px; }
+.reach div { display: grid; grid-template-columns: 34px 1fr; gap: 8px;
+             align-items: baseline; }
+.reach strong { font-size: var(--fs-base); font-weight: 700; color: var(--ink);
+                text-align: right; font-variant-numeric: tabular-nums; }
+.reach small  { font-size: var(--fs-sm); color: var(--muted-3); }
 
 /* ---------- organiser: campaign detail ---------- */
 .count-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4);
@@ -208,13 +237,6 @@
   display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4);
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
 }
-.count__ico { width: 38px; height: 38px; flex: none; border-radius: var(--r-pill);
-              display: grid; place-items: center; }
-.count__ico .icon { width: 19px; height: 19px; }
-.count__ico--blue  { background: var(--blue-tint);  color: var(--blue); }
-.count__ico--brand { background: var(--brand-tint); color: var(--brand); }
-.count__ico--green { background: var(--green-tint); color: var(--green-dark); }
-.count__ico--red   { background: var(--red-tint);   color: var(--red); }
 .count strong { display: block; font-size: var(--fs-xl); font-weight: 700; color: var(--ink); line-height: 1.1; }
 .count span   { display: block; margin-top: 2px; font-size: var(--fs-sm); color: var(--muted); }
 
@@ -243,7 +265,10 @@
              gap: var(--s-4); margin-bottom: var(--s-5); max-width: 760px; }
 .type-pick label { position: relative; }
 .type-pick input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
-.type-pick span {
+/* Only the span directly after the radio is the card. The label nests more
+   spans inside it, and a bare `.type-pick span` would give each of those its
+   own border and padding. */
+.type-pick input + span {
   display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4);
   border: 1px solid var(--field-border); border-radius: var(--r-lg); background: var(--surface);
 }
@@ -336,13 +361,16 @@
   background: var(--surface); border-radius: var(--r-lg); overflow: hidden;
   box-shadow: var(--shadow-md); display: flex; flex-direction: column;
 }
-.cert__band { background: var(--red); color: #fff; padding: var(--s-6) var(--s-5); text-align: center; }
+/* The frame's red is the Figma page behind the sheet, not a header bar - the
+   certificate itself is white throughout, with a red rule under the heading. */
+.cert__band { padding: var(--s-6) var(--s-5) var(--s-5); text-align: center;
+              border-bottom: 3px solid var(--red); }
 .cert__brand { font-size: var(--fs-xl); font-weight: 700; color: var(--ink); }
 .cert__brand span { color: var(--brand); }
 .cert__tagline { margin-top: 5px; font-size: 10px; font-weight: 700;
                  letter-spacing: .16em; color: var(--red-dark); }
 .cert__seal { width: 62px; height: 62px; margin: var(--s-4) auto 0;
-              border-radius: var(--r-pill); background: #fff; color: var(--red);
+              border-radius: var(--r-pill); background: var(--red-tint); color: var(--red);
               display: grid; place-items: center; }
 .cert__seal .icon { width: 28px; height: 28px; }
 .cert__title { margin-top: var(--s-4); font-size: var(--fs-2xl); font-weight: 700;
@@ -366,21 +394,49 @@
 .cert__facts strong { display: block; font-size: var(--fs-base); font-weight: 700; color: var(--ink); }
 .cert__facts small  { font-size: var(--fs-xs); color: var(--muted-3); }
 
-.cert__signs { display: flex; justify-content: space-between; gap: var(--s-8); margin-top: auto; padding-top: var(--s-6); }
-.cert__signs > div { flex: 1; max-width: 260px; padding-top: 8px; border-top: 1px solid var(--line); }
-.cert__signs strong { display: block; font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
-.cert__signs small  { font-size: var(--fs-xs); color: var(--muted-3); }
+/* The two signature columns are gone by group decision - the sheet carries no
+   handwritten authority, and dropping them is what frees the room the
+   certificate id needs at the foot of a printed page. */
 
 .cert__id { display: inline-flex; align-items: center; gap: 8px; margin: var(--s-4) auto 0;
             padding: 6px 14px; border-radius: var(--r-pill); background: var(--brand-tint);
             font-size: var(--fs-xs); color: var(--muted-2); }
+/* With the signature columns gone nothing else claims the leftover height, so
+   the id strip takes the `margin-top: auto` that used to sit on .cert__signs
+   and settles at the foot of the sheet. */
+.cert__id--foot { margin-top: auto; }
 .cert__id .icon { width: 14px; height: 14px; color: var(--brand); }
 .cert__id strong { color: var(--ink); }
 
+/* Printing, i.e. Ctrl+P and "Save as PDF".
+ *
+ * `.cert` is sized by `aspect-ratio: 297/210` with `overflow: hidden`. Let the
+ * sheet run to the full width of an A4 page and that ratio makes it taller than
+ * the page, so the last thing in the body - the certificate id - was clipped
+ * away and never reached the PDF. Print sizes the sheet by the page box
+ * instead, and the tint behind the id is forced through: browsers drop
+ * background colours when printing unless told not to. */
 @media print {
+  @page { size: A4 landscape; margin: 10mm; }
+
   .cert-actions { display: none; }
-  .cert-page { padding: 0; }
-  .cert { box-shadow: none; max-width: none; border-radius: 0; }
+  .cert-page { padding: 0; display: block; }
+  .cert {
+    box-shadow: none; border-radius: 0; border: 0;
+    width: 100%; max-width: none;
+    aspect-ratio: auto; height: auto; min-height: 0;
+    overflow: visible; page-break-inside: avoid; break-inside: avoid;
+  }
+  .cert__body { padding: var(--s-5) var(--s-6); }
+
+  /* Never clip the id, and keep it readable once the tint is dropped. */
+  .cert__id {
+    display: inline-flex !important; visibility: visible !important;
+    margin-top: var(--s-5); border: 1px solid var(--line);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    page-break-inside: avoid; break-inside: avoid;
+  }
+  .cert__band { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 @media (max-width: 1100px) {

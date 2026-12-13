@@ -17,7 +17,7 @@ $statuses   = \Models\Reuse\ReuseItem::STATUSES;
       <p class="page-header__sub">Everything you have listed for reuse.</p>
     </div>
     <div class="page-header__spacer"></div>
-    <a class="btn btn--primary" href="<?= url('/my/reuse/create') ?>">+ Donate an Item</a>
+    <a class="btn btn--primary" href="<?= url('/my/reuse/create') ?>">Donate an Item</a>
   </div>
 
   <div class="stat-strip">
@@ -96,7 +96,7 @@ $statuses   = \Models\Reuse\ReuseItem::STATUSES;
                 <?php else: ?>
                   <a class="btn btn--outline btn--sm" href="<?= url('/my/reuse/' . $item['id'] . '/edit') ?>">Edit</a>
                   <?php if ($item['status'] !== ITEM_DONATED): ?>
-                    <?php /* A donated listing is a completed record — withdrawing it
+                    <?php /* A donated listing is a completed record - withdrawing it
                              would overwrite that with "removed" and lose the count. */ ?>
                     <form method="post" action="<?= url('/my/reuse/' . $item['id']) ?>" class="inline">
                       <?= csrf_field() ?><?= method_field('DELETE') ?>

@@ -1,5 +1,5 @@
 <?php
-/** "Organizations" from Comm_User-Homepage.svg — the public directory. */
+/** "Organizations" from Comm_User-Homepage.svg - the public directory. */
 require_once APP_PATH . '/views/partials/icons.php';
 ?>
 <div class="page-wrap">
@@ -15,7 +15,7 @@ require_once APP_PATH . '/views/partials/icons.php';
     <select name="sort">
       <option>Most Active</option>
       <option>Newest</option>
-      <option>A–Z</option>
+      <option>A-Z</option>
     </select>
     <select name="category">
       <option>All Categories</option>
@@ -32,24 +32,20 @@ require_once APP_PATH . '/views/partials/icons.php';
     </select>
   </form>
 
-  <?php if ($realCount < count($organizations)): ?>
-    <p class="sample-note">
-      <?= icon('help-circle') ?>
-      <?= $realCount ? e($realCount) . ' registered organization' . ($realCount === 1 ? ' is' : 's are') . ' listed first.' : 'No organizations have registered yet.' ?>
-      The greyed entries below come from the Figma so the directory shows what a full page looks like.
-    </p>
-  <?php endif; ?>
-
   <div class="panel">
+    <?php if (!$organizations): ?>
+      <div class="panel__body">
+        <div class="empty-state">No organization has been verified on the platform yet.</div>
+      </div>
+    <?php endif; ?>
     <?php foreach ($organizations as $o): ?>
-      <article class="org-card<?= $o['sample'] ? ' is-sample' : '' ?>">
+      <article class="org-card">
         <span class="org-card__logo">Logo</span>
 
         <div class="org-card__body">
           <h2 class="org-card__name">
             <?= e($o['name']) ?>
             <?php if ($o['verified']): ?><?= icon('check-circle') ?><?php endif; ?>
-            <?php if ($o['sample']): ?><span class="tag-sample">sample</span><?php endif; ?>
           </h2>
           <p class="org-card__blurb"><?= e(str_limit($o['blurb'], 140)) ?></p>
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * Bare shell — no topbar, no sidebar, no flash strip.
+ * Bare shell - no topbar, no sidebar, no flash strip.
  *
  * For pages that are a document rather than a screen: the blood donation
  * appreciation certificate is the first, and any printable receipt or letter

@@ -1,11 +1,21 @@
 <?php
-/** "GN - Disaster Report Details" — description, evidence, timeline, and the side rail. */
+/**
+ * "GN - Disaster Report Details" - description, timeline, and the side rail.
+ *
+ * Real `disaster_reports` row since 2026-08-27. The Evidence panel is gone with
+ * the sample data: `disaster_report_photos` exists but the create form's upload
+ * has no writer, so the panel could only ever have listed four filenames that
+ * were not there.
+ *
+ * Affected families and people displaced went the same way - the Figma asks for
+ * both and the frozen table has no column for either, so they are collected on
+ * the form and not claimed back here.
+ */
 require_once APP_PATH . '/views/partials/icons.php';
 
-$verified = $report['status'] === 'Verified';
-$pending  = $report['status'] === 'Pending Verification';
-
-$evidence = ['Main road', 'Temple hall', 'Riverbank', 'Water level'];
+$verified = $report['status'] === MOD_APPROVED;
+$pending  = $report['status'] === MOD_PENDING;
+$label    = $statuses[$report['status']] ?? ucfirst($report['status']);
 ?>
 
 <a class="back-link" href="<?= url('/gn/disasters') ?>"><?= icon('arrow-left') ?>Back to Reported Disasters</a>
@@ -14,13 +24,15 @@ $evidence = ['Main road', 'Temple hall', 'Riverbank', 'Water level'];
   <div class="page-head__text">
     <h1>
       <?= e($report['title']) ?>
-      <span class="pill pill--<?= $verified ? 'active' : ($pending ? 'pending' : 'rejected') ?>"><?= e($report['status']) ?></span>
-      <span class="pill pill--<?= $report['severity'] === 'High' ? 'rejected' : 'neutral' ?>"><?= e($report['severity']) ?> Severity</span>
+      <span class="pill pill--<?= $verified ? 'active' : ($pending ? 'pending' : 'rejected') ?>"><?= e($label) ?></span>
+      <span class="pill pill--<?= in_array($report['severity'], ['high', 'critical'], true) ? 'rejected' : 'neutral' ?>">
+        <?= e($severities[$report['severity']] ?? ucfirst($report['severity'])) ?> Severity
+      </span>
     </h1>
     <p>
-      Report ID <?= e($report['id']) ?> ·
-      <?= e($report['place']) ?>, <?= e($report['district']) ?> ·
-      Reported <?= e($report['on']) ?> at <?= e($report['at']) ?>
+      Report DR-<?= e(str_pad((string) $report['id'], 4, '0', STR_PAD_LEFT)) ?> ·
+      <?= e($report['location']) ?>, <?= e($report['district']) ?> ·
+      Reported <?= e(format_date($report['created_at'])) ?>
     </p>
   </div>
 </div>
@@ -31,38 +43,15 @@ $evidence = ['Main road', 'Temple hall', 'Riverbank', 'Water level'];
       <div class="panel__head">
         <?= icon('file-text') ?>
         <h2>Disaster Description</h2>
-        <small>Submitted by the reporting officer</small>
+        <small>Submitted by <?= e($report['reporter']) ?></small>
       </div>
       <div class="panel__body">
-        <p style="font-size:var(--fs-base);color:var(--ink-2)"><?= e($report['body']) ?></p>
+        <p style="font-size:var(--fs-base);color:var(--ink-2)"><?= e($report['description']) ?></p>
 
         <dl class="kv" style="margin-top:var(--s-5)">
-          <div><dt>Disaster type</dt><dd><?= e($report['type']) ?></dd></div>
-          <div><dt>Occurred on</dt><dd><?= e($report['on']) ?>, <?= e($report['at']) ?></dd></div>
-          <div><dt>Affected families</dt><dd><?= e($report['families']) ?></dd></div>
-          <div><dt>People displaced</dt><dd style="color:var(--red)"><?= e($report['displaced']) ?></dd></div>
+          <div><dt>Disaster type</dt><dd><?= e($types[$report['disaster_type']] ?? $report['disaster_type']) ?></dd></div>
+          <div><dt>Reported on</dt><dd><?= e(format_date($report['created_at'])) ?></dd></div>
         </dl>
-      </div>
-    </section>
-
-    <section class="panel">
-      <div class="panel__head">
-        <?= icon('eye') ?>
-        <h2>Evidence</h2>
-        <small><?= e(count($evidence)) ?> photographs attached</small>
-      </div>
-      <div class="panel__body">
-        <div class="grid grid--4">
-          <?php foreach ($evidence as $i => $label): ?>
-            <div class="card" style="background:var(--surface-2);min-height:120px;display:flex;flex-direction:column;justify-content:flex-end">
-              <strong style="font-size:var(--fs-sm)"><?= e($label) ?></strong>
-              <small class="muted" style="font-size:var(--fs-xs)">flood-0<?= e($i + 1) ?>.jpg</small>
-            </div>
-          <?php endforeach; ?>
-        </div>
-        <p class="muted" style="margin-top:var(--s-4)">
-          Photographs are geo-checked against the reported GN division during verification.
-        </p>
       </div>
     </section>
 
@@ -71,15 +60,16 @@ $evidence = ['Main road', 'Temple hall', 'Riverbank', 'Water level'];
       <div class="panel__body">
         <ul class="timeline">
           <li class="is-done">
-            <strong>Report submitted</strong><small><?= e($report['on']) ?> · <?= e($report['at']) ?></small>
-            <p>Submitted by your division with <?= e(count($evidence)) ?> evidence photos.</p>
+            <strong>Report submitted</strong><small><?= e(format_date($report['created_at'])) ?></small>
+            <p>Filed by your division.</p>
           </li>
           <li class="<?= $pending ? 'is-current' : 'is-done' ?>">
             <strong>Evidence check</strong><small><?= $pending ? 'In progress' : 'Complete' ?></small>
-            <p>An administrator reviews the attached evidence and severity.</p>
+            <p>An administrator reviews the description and severity.</p>
           </li>
           <li class="<?= $verified ? 'is-done' : '' ?>">
-            <strong>Decision</strong><small><?= $verified ? 'Approved' : ($pending ? 'Pending' : 'Rejected') ?></small>
+            <strong>Decision</strong>
+            <small><?= $verified ? 'Approved' : ($pending ? 'Pending' : 'Rejected') ?></small>
             <p>Once approved the report is published and response actions unlock.</p>
           </li>
         </ul>
@@ -92,7 +82,7 @@ $evidence = ['Main road', 'Temple hall', 'Riverbank', 'Water level'];
       <div class="panel__head"><?= icon('clock') ?><h2>Verification Status</h2></div>
       <div class="panel__body">
         <div class="alert alert--<?= $verified ? 'success' : ($pending ? 'info' : 'error') ?>" style="display:block">
-          <strong><?= e($report['status']) ?></strong>
+          <strong><?= e($label) ?></strong>
           <p style="margin-top:4px">
             <?php if ($pending): ?>
               An administrator is reviewing your report. You will be notified once it is
@@ -100,13 +90,19 @@ $evidence = ['Main road', 'Temple hall', 'Riverbank', 'Water level'];
             <?php elseif ($verified): ?>
               This report is published. Response actions below are unlocked.
             <?php else: ?>
-              This report was not approved. Raise a new one with clearer evidence if the
+              This report was not approved. Raise a new one with clearer detail if the
               situation still stands.
             <?php endif; ?>
           </p>
         </div>
         <dl class="kv kv--single" style="margin-top:var(--s-4)">
-          <div><dt>Submitted on</dt><dd><?= e($report['on']) ?></dd></div>
+          <div><dt>Submitted on</dt><dd><?= e(format_date($report['created_at'])) ?></dd></div>
+          <?php if ($report['reviewed_at']): ?>
+            <div><dt>Decided on</dt><dd><?= e(format_date($report['reviewed_at'])) ?></dd></div>
+          <?php endif; ?>
+          <?php if ($report['reject_reason']): ?>
+            <div><dt>Reason</dt><dd><?= e($report['reject_reason']) ?></dd></div>
+          <?php endif; ?>
         </dl>
       </div>
     </section>
@@ -116,8 +112,7 @@ $evidence = ['Main road', 'Temple hall', 'Riverbank', 'Water level'];
       <div class="panel__body">
         <dl class="kv kv--single">
           <div><dt>District</dt><dd><?= e($report['district']) ?></dd></div>
-          <div><dt>Area</dt><dd><?= e($report['place']) ?></dd></div>
-          <div><dt>Landmark</dt><dd><?= e($report['landmark']) ?></dd></div>
+          <div><dt>Area</dt><dd><?= e($report['location']) ?></dd></div>
         </dl>
       </div>
     </section>
@@ -135,17 +130,11 @@ $evidence = ['Main road', 'Temple hall', 'Riverbank', 'Water level'];
            href="<?= url($verified ? '/my/donations/create' : '/gn/disasters/' . $report['id']) ?>">
           Create Donation Request
         </a>
-        <a class="btn btn--outline btn--block" href="<?= url('/cleanup') ?>">Request Cleanup Campaign</a>
+        <a class="btn btn--outline btn--block <?= $verified ? '' : 'is-disabled' ?>"
+           href="<?= url($verified ? '/org/cleanup/create' : '/gn/disasters/' . $report['id']) ?>">
+          Create Cleanup Campaign
+        </a>
       </div>
     </section>
-
-    <?php if ($pending): ?>
-      <section class="panel panel--warn">
-        <div class="panel__body row-between">
-          <p class="muted">A report can be edited or withdrawn only while it is still pending.</p>
-          <button class="btn btn--danger" type="button" disabled>Withdraw</button>
-        </div>
-      </section>
-    <?php endif; ?>
   </div>
 </div>

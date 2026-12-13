@@ -1,16 +1,8 @@
 <?php
-/** "Report" from Comm_User-Homepage.svg — report a problem with the platform. */
+/** "Report" from Comm_User-Homepage.svg - report a problem with the platform. */
 require_once APP_PATH . '/views/partials/icons.php';
 
-$areas = [
-    'general'  => 'General / not sure',
-    'account'  => 'My account or sign-in',
-    'reuse'    => 'Reuse items',
-    'cleanup'  => 'Cleanup / volunteering',
-    'donation' => 'Item or fund donation',
-    'blood'    => 'Blood donation',
-    'content'  => 'Inappropriate or false content',
-];
+use Models\Report;
 ?>
 
 <div class="page-head">
@@ -27,7 +19,7 @@ $areas = [
       <h2>Tell us what happened</h2>
     </div>
     <div class="panel__body">
-      <form method="post" action="<?= url('/report') ?>" enctype="multipart/form-data">
+      <form method="post" action="<?= url('/report') ?>">
         <?= csrf_field() ?>
 
         <div class="field">
@@ -55,16 +47,6 @@ $areas = [
           <span class="field__error"><?= error_for('description') ?></span>
         </div>
 
-        <div class="field">
-          <label class="field__label" for="screenshots">Attach screenshots (optional)</label>
-          <label class="dropzone" for="screenshots">
-            <?= icon('upload-cloud') ?>
-            <span>Click to browse, or drop files here</span>
-            <small>PNG, JPG or JPEG up to 5MB each</small>
-            <input type="file" id="screenshots" name="screenshots[]" accept=".png,.jpg,.jpeg" multiple>
-          </label>
-        </div>
-
         <button class="btn btn--brand btn--lg" type="submit"><?= icon('mail') ?>Submit Report</button>
       </form>
     </div>
@@ -72,29 +54,27 @@ $areas = [
 
   <div class="stack">
     <section class="panel">
-      <div class="panel__head"><h2>Before you report</h2></div>
+      <div class="panel__head"><h2>Your reports</h2></div>
       <div class="panel__body">
-        <ul class="bullets">
-          <li>Say which screen you were on and what you clicked.</li>
-          <li>Include the exact wording of any error message.</li>
-          <li>A screenshot usually saves a round of questions.</li>
-          <li>For an urgent safety issue, contact the organizers directly.</li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="panel">
-      <div class="panel__head"><h2>Other ways to reach us</h2></div>
-      <div class="panel__body stack">
-        <a class="btn btn--outline btn--block" href="<?= url('/messages') ?>">Message the support desk</a>
-        <a class="btn btn--outline btn--block" href="<?= url('/support') ?>">Support the platform</a>
+        <?php if (!$mine): ?>
+          <p class="muted">You have not reported anything yet.</p>
+        <?php else: ?>
+          <div class="mini-list">
+            <?php foreach ($mine as $m): ?>
+              <div>
+                <span>
+                  <strong style="color:var(--ink)"><?= e($m['reason']) ?></strong>
+                  <small style="display:block;color:var(--muted-3)"><?= e(time_ago($m['created_at'])) ?></small>
+                </span>
+                <span class="badge badge--<?= e(Report::TONES[$m['status']] ?? 'neutral') ?>">
+                  <?= e(Report::STATUSES[$m['status']] ?? $m['status']) ?>
+                </span>
+              </div>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
       </div>
     </section>
   </div>
 </div>
 
-<p class="sample-note" style="margin-top:var(--s-5)">
-  <?= icon('help-circle') ?>
-  The form validates and confirms, but reports are not stored yet — the <code>reports</code>
-  table belongs to the moderation backend.
-</p>

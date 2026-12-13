@@ -9,7 +9,7 @@ use Core\Model;
  * request so the donor can give it priority.
  *
  * The table has `deleted_at` but no `updated_at`, so soft delete works while
- * the inherited update() does not — Model::update() always writes
+ * the inherited update() does not - Model::update() always writes
  * `updated_at = NOW()`. Status changes go through Database::run() below.
  */
 class GsVerification extends Model
@@ -61,7 +61,7 @@ class GsVerification extends Model
         );
     }
 
-    /** Letters waiting on a decision — drives the badge in the admin sidebar. */
+    /** Letters waiting on a decision - drives the badge in the admin sidebar. */
     public function pendingCount(): int
     {
         return (int) Database::value(
@@ -72,7 +72,7 @@ class GsVerification extends Model
     }
 
     /**
-     * Reviewed by an administrator. See the note above on update() — this is a
+     * Reviewed by an administrator. See the note above on update() - this is a
      * raw statement because the table has no `updated_at` for Model::update()
      * to write to.
      */

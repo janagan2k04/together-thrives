@@ -1,17 +1,14 @@
 <?php
 /**
  * Unregistered visitor homepage.
- * Stats are placeholders until the module dashboards land in weeks 3–5.
+ *
+ * The five headline figures used to be hard-coded ("2,480 volunteers", "LKR
+ * 4.2M"). They are counted from the database now - HomeController::landing()
+ * passes $stats in. With no seed content most of them read 0, which is the
+ * honest number; an invented one on the public page is a claim about the
+ * platform, not a placeholder.
  */
 require_once APP_PATH . '/views/partials/icons.php';
-
-$stats = [
-    ['2,480',     'Volunteers registered'],
-    ['LKR 4.2M',  'Donated through platform'],
-    ['186',       'Cleanup campaigns'],
-    ['1,340',     'Blood donations'],
-    ['62',        'Verified organizations'],
-];
 
 $modules = [
     ['green', 'Disaster Cleanup & Volunteering',
@@ -68,12 +65,12 @@ $trust = [
 
 <section class="hero">
   <div class="wrap">
-    <span class="hero__badge"><i></i> Built for disaster response &amp; community support in Sri Lanka</span>
+    <span class="hero__badge">Built for disaster response &amp; community support in Sri Lanka</span>
     <h1>Welcome to TogetherThrives</h1>
     <p>
       A centralized disaster response and community support platform that connects people,
       volunteers, non-profit organizations, and donors to coordinate disaster relief, blood
-      donation, cleanup campaigns, and reusable item sharing — all in one trusted place.
+      donation, cleanup campaigns, and reusable item sharing - all in one trusted place.
     </p>
     <div class="hero__actions">
       <a class="btn btn--lg btn--onbrand" href="<?= url('/register/community') ?>">Join as a Community Member</a>
@@ -98,7 +95,7 @@ $trust = [
     <div class="section__head">
       <span class="eyebrow">Our modules</span>
       <h2>Four connected ways to help</h2>
-      <p>Every module works toward one shared goal — helping communities respond to and recover from disaster.</p>
+      <p>Every module works toward one shared goal - helping communities respond to and recover from disaster.</p>
     </div>
 
     <div class="modules">
@@ -161,7 +158,6 @@ $trust = [
     <div class="trust">
       <?php foreach ($trust as [$tTitle, $tDesc]): ?>
         <article class="trust__card">
-          <span class="trust__icon"><?= icon('check') ?></span>
           <h3><?= e($tTitle) ?></h3>
           <p><?= e($tDesc) ?></p>
         </article>
@@ -170,15 +166,3 @@ $trust = [
   </div>
 </section>
 
-<section class="section section--plain">
-  <div class="wrap">
-    <div class="cta">
-      <h2>Ready to help your community?</h2>
-      <p>Creating an account is free and takes less than two minutes. Browse everything as a guest first if you prefer.</p>
-      <div class="cta__actions">
-        <a class="btn btn--lg btn--primary" href="<?= url('/register') ?>">Create a Free Account</a>
-        <a class="btn btn--lg btn--outline" href="<?= url('/login') ?>">Sign In</a>
-      </div>
-    </div>
-  </div>
-</section>

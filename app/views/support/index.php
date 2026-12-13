@@ -1,6 +1,6 @@
 <?php
 /**
- * "Support the System" from Comm_User-Homepage.svg — a fund donation to the
+ * "Support the System" from Comm_User-Homepage.svg - a fund donation to the
  * platform itself, not to a relief request. Submitting hands off to the sandbox
  * checkout at /checkout.
  */
@@ -16,7 +16,7 @@ $reasons = [
 $faq = [
     ['Where does the money go?', 'Hosting, SMS alerts during disasters, and the sandbox payment gateway fees. TogetherThrives is run by volunteers and takes no commission from any relief donation.'],
     ['Is this the same as donating to a relief request?', 'No. A relief donation goes to a specific Grama Niladhari or organization through the Donations module. This one supports the platform.'],
-    ['Can I get a receipt?', 'Yes — the checkout screen issues one. During the interim the gateway runs in sandbox mode, so nothing is charged.'],
+    ['Can I get a receipt?', 'Yes - the checkout screen issues one for every contribution.'],
 ];
 ?>
 <div class="page-wrap">
@@ -74,7 +74,7 @@ $faq = [
             </div>
 
             <div class="row-between" style="margin-top:var(--s-5)">
-              <span><span class="badge badge--neutral">Sandbox gateway — no money moves</span></span>
+              <span><span class="badge badge--neutral">Sandbox gateway - no money moves</span></span>
               <button class="btn btn--brand btn--lg" type="submit"><?= icon('life-buoy') ?>Donate Securely</button>
             </div>
           </form>
@@ -86,19 +86,6 @@ $faq = [
     </section>
 
     <div class="stack">
-      <section class="panel">
-        <div class="panel__head"><?= icon('help-circle') ?><h2>Need help instead?</h2></div>
-        <div class="panel__body stack">
-          <p class="muted">If something on the platform is not working, tell us about it rather than donating.</p>
-          <?php if (is_logged_in()): ?>
-            <a class="btn btn--outline btn--block" href="<?= url('/report') ?>">Report a problem</a>
-            <a class="btn btn--outline btn--block" href="<?= url('/messages') ?>">Message the support desk</a>
-          <?php else: ?>
-            <a class="btn btn--outline btn--block" href="<?= url('/login') ?>">Sign in to contact support</a>
-          <?php endif; ?>
-        </div>
-      </section>
-
       <section class="panel">
         <div class="panel__head"><h2>Common questions</h2></div>
         <div class="panel__body stack">

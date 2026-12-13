@@ -2,8 +2,8 @@
 /**
  * Administrator review of Grama Niladhari letters.
  *
- * No frame in admin.svg covers this, so it follows the sibling screen —
- * views/admin/verification/index.php — down to the filter control, because an
+ * No frame in admin.svg covers this, so it follows the sibling screen -
+ * views/admin/verification/index.php - down to the filter control, because an
  * administrator moving between the two should not have to learn a second table.
  */
 require_once APP_PATH . '/views/partials/icons.php';
@@ -82,7 +82,7 @@ $pillFor = [
                 </div>
                 <div class="cell-sub">Listed by <?= e($l['donor_name']) ?></div>
               <?php else: ?>
-                <?php /* A letter outlives the request it came with — that
+                <?php /* A letter outlives the request it came with - that
                          request may have been withdrawn since. */ ?>
                 <div class="cell-sub">Request no longer active</div>
               <?php endif; ?>

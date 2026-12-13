@@ -8,7 +8,7 @@ use Services\PasswordResetService;
 
 /**
  * The forgotten-password flow: ask for an address, click the link, choose a new
- * password. All four actions are guest-only — see the route group in web.php.
+ * password. All four actions are guest-only - see the route group in web.php.
  */
 class PasswordController extends Controller
 {
@@ -31,7 +31,7 @@ class PasswordController extends Controller
     {
         $this->view('auth.forgot-password', [
             'title' => 'Forgot Password',
-            // Development only — see sendLink() below.
+            // Development only - see sendLink() below.
             'devLink' => $this->pullDevLink(),
         ], 'auth-centre');
     }
@@ -45,7 +45,7 @@ class PasswordController extends Controller
         Session::flash('success', self::SENT_MESSAGE);
 
         // Nothing sends mail in this deliverable, so without this the link only
-        // exists in storage/logs/app.log — which nobody testing the form is
+        // exists in storage/logs/app.log - which nobody testing the form is
         // going to read. Strictly debug-only: on a real deployment APP_DEBUG is
         // false and handing the link straight to the browser would mean anyone
         // could reset anyone's password by typing their address.
@@ -79,7 +79,7 @@ class PasswordController extends Controller
             'password_confirm' => 'required|matches:password',
         ]);
 
-        // Re-checked here, not just in showReset — the token could have expired
+        // Re-checked here, not just in showReset - the token could have expired
         // or been spent in another tab while this form sat open.
         if (!$this->resets->complete($data['token'], $data['password'])) {
             Session::flash('error', 'That reset link is invalid or has already been used. Please request a new one.');

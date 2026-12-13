@@ -1,6 +1,6 @@
 <?php
 /**
- * Adapted from the organization form — the Figma file has no blood bank frame,
+ * Adapted from the organization form - the Figma file has no blood bank frame,
  * but the route and the blood_banks table both exist.
  */
 require_once APP_PATH . '/views/partials/icons.php';
@@ -118,18 +118,6 @@ require_once APP_PATH . '/views/partials/icons.php';
     <span class="field__hint" style="display:block;margin:calc(var(--s-5) * -1) 0 var(--s-5)">
       Must be at least 8 characters and include a letter and a number.
     </span>
-
-    <div class="field <?= has_error('terms') ? 'field--invalid' : '' ?>">
-      <label class="check">
-        <input type="checkbox" name="terms" value="1" <?= old('terms') ? 'checked' : '' ?>>
-        <span class="check__box"><?= icon('check') ?></span>
-        <span class="check__text">
-          I agree to the <a href="<?= url('/about') ?>">Terms of Service</a>
-          and <a href="<?= url('/about') ?>">Privacy Policy</a>
-        </span>
-      </label>
-      <span class="field__error"><?= error_for('terms') ?></span>
-    </div>
 
     <button type="submit" class="btn btn--auth">Create Account <?= icon('arrow-right') ?></button>
   </form>

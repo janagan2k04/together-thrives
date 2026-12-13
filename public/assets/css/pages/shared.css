@@ -1,17 +1,11 @@
 /* =========================================================
-   Shared screens — dashboards, profile, settings, notifications,
+   Shared screens - dashboards, profile, settings, notifications,
    messaging, organizations, dengue, support, checkout, search,
    disaster reporting, and the admin screens added in week 3.
 
    Tokens only. No new colours: everything here resolves to a
    variable from base/variables.css.
    ========================================================= */
-
-/* ---------- role sidebars ----------
-   pages/admin.css styles .sidebar__icon for the admin shell and turns the
-   active icon brand-purple. The four role sidebars use the green active state
-   from components/layout.css, so their icon follows that instead. */
-.sidebar:not(.sidebar--admin) .sidebar__link.is-active .sidebar__icon { color: var(--green-dark); }
 
 /* ---------- page heading (the non-admin twin of .admin-head) ---------- */
 .page-head { display: flex; align-items: flex-start; gap: var(--s-4); margin-bottom: var(--s-5); }
@@ -185,7 +179,7 @@ a.stat:hover { border-color: var(--brand); }
 .avatar--brand { background: var(--brand-tint); color: var(--brand); }
 .thread__body { flex: 1; min-width: 0; }
 /* The thread rows are spans inside a <button>, so each line needs to be told
-   to be a block — a <div> is not allowed in there. */
+   to be a block - a <div> is not allowed in there. */
 .thread__body, .thread__preview, .thread__tag { display: block; }
 .thread__top { display: flex; align-items: baseline; gap: var(--s-2); }
 .thread__top strong { flex: 1; font-size: var(--fs-sm); color: var(--ink);
@@ -256,6 +250,9 @@ a.stat:hover { border-color: var(--brand); }
                      font-size: var(--fs-sm); color: var(--muted-2); }
 .alert-item__where .icon { width: 14px; height: 14px; }
 .alert-item__body { margin-top: 10px; font-size: var(--fs-sm); color: var(--ink-2); }
+.alert-item__shots { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+.alert-item__shots img { width: 96px; height: 72px; object-fit: cover;
+                         border: 1px solid var(--line); border-radius: var(--r-md); }
 .alert-item__by { display: flex; align-items: center; gap: var(--s-3); margin-top: var(--s-4); }
 .alert-item__by strong { display: block; font-size: var(--fs-sm); color: var(--ink); }
 .alert-item__by small  { font-size: var(--fs-xs); color: var(--muted-3); }
@@ -271,9 +268,24 @@ a.stat:hover { border-color: var(--brand); }
 
 /* ---------- profile ---------- */
 .profile-head { display: flex; align-items: flex-start; gap: var(--s-5); }
-.profile-head__photo { width: 108px; height: 108px; flex: none; border-radius: var(--r-pill);
+.profile-head__photo { position: relative; width: 108px; height: 108px; flex: none;
+                       border-radius: var(--r-pill); overflow: hidden;
                        background: var(--surface-3); color: var(--muted-3);
                        display: grid; place-items: center; font-size: var(--fs-2xl); font-weight: 700; }
+/* The photo is a <label> for the hidden file input, so it has to look pressable. */
+.profile-head__photo { cursor: pointer; }
+.profile-head__photo img { width: 100%; height: 100%; object-fit: cover; }
+.profile-head__photo-edit { position: absolute; inset: auto 0 0 0; height: 30px;
+                            display: grid; place-items: center;
+                            background: rgba(0, 0, 0, .45); color: #fff; opacity: 0;
+                            transition: opacity .15s ease; }
+.profile-head__photo:hover .profile-head__photo-edit,
+.profile-head__photo:focus-within .profile-head__photo-edit { opacity: 1; }
+.profile-head__photo-edit .icon { width: 18px; height: 18px; }
+
+.avatar-form { display: grid; gap: var(--s-2); justify-items: center; }
+.avatar-form__actions { display: grid; }
+.avatar-form__remove { display: grid; align-self: start; }
 .profile-head__main { flex: 1; min-width: 0; }
 .profile-head__name { display: flex; align-items: center; gap: var(--s-3); }
 .profile-head__name h2 { font-size: var(--fs-xl); font-weight: 700; color: var(--ink); }
@@ -333,7 +345,9 @@ a.stat:hover { border-color: var(--brand); }
 .reasons div { display: flex; align-items: flex-start; gap: 10px; font-size: var(--fs-sm); color: var(--muted); }
 .reasons .icon { width: 18px; height: 18px; flex: none; color: var(--brand); margin-top: 1px; }
 
-.hero-panel { background: var(--brand-tint); border-color: #ddd3f5; }
+/* Plain surface, not a purple tint: the tinted band around the inner white card
+   read as a purple shadow on the only page that uses it. */
+.hero-panel { background: var(--surface); }
 .hero-panel__head { display: flex; align-items: flex-start; gap: var(--s-4); padding: var(--s-5); }
 .hero-panel__icon { width: 46px; height: 46px; flex: none; border-radius: var(--r-pill);
                     background: var(--surface); color: var(--brand); display: grid; place-items: center; }
@@ -341,7 +355,8 @@ a.stat:hover { border-color: var(--brand); }
 .hero-panel__head h2 { font-size: var(--fs-xl); font-weight: 700; color: var(--ink); }
 .hero-panel__head p  { margin-top: 4px; font-size: var(--fs-sm); color: var(--muted); }
 .hero-panel__inner { margin: 0 var(--s-5) var(--s-5); padding: var(--s-5);
-                     background: var(--surface); border-radius: var(--r-lg); }
+                     background: var(--surface); border: 1px solid var(--line);
+                     border-radius: var(--r-lg); }
 
 /* ---------- log viewer ---------- */
 .log-table td:first-child { white-space: nowrap; color: var(--muted-2); font-variant-numeric: tabular-nums; }
@@ -378,3 +393,7 @@ a.stat:hover { border-color: var(--brand); }
     grid-template-columns: 1fr;
   }
 }
+
+/* An account with a profile photo shows it wherever its initial was drawn. */
+.user-chip__avatar { overflow: hidden; }
+.user-chip__avatar img { width: 100%; height: 100%; object-fit: cover; }

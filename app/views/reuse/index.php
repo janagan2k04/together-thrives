@@ -24,9 +24,9 @@ $queryWith = function (array $overrides) use ($filters): string {
     </div>
     <div class="page-header__spacer"></div>
     <?php if (is_logged_in()): ?>
-      <a class="btn btn--primary" href="<?= url('/my/reuse/create') ?>">+ Donate an Item</a>
+      <a class="btn btn--primary" href="<?= url('/my/reuse/create') ?>">Donate an Item</a>
     <?php else: ?>
-      <a class="btn btn--primary" href="<?= url('/login') ?>" data-signin-required>+ Donate an Item</a>
+      <a class="btn btn--primary" href="<?= url('/login') ?>" data-signin-required>Donate an Item</a>
     <?php endif; ?>
   </div>
 
@@ -67,7 +67,7 @@ $queryWith = function (array $overrides) use ($filters): string {
     <select name="sort" onchange="this.form.submit()">
       <option value="">Sort by: Newest</option>
       <option value="oldest"   <?= ($filters['sort'] ?? '') === 'oldest'   ? 'selected' : '' ?>>Oldest first</option>
-      <option value="category" <?= ($filters['sort'] ?? '') === 'category' ? 'selected' : '' ?>>Category A–Z</option>
+      <option value="category" <?= ($filters['sort'] ?? '') === 'category' ? 'selected' : '' ?>>Category A-Z</option>
     </select>
 
     <button class="btn btn--outline" type="submit">Filters</button>
@@ -79,7 +79,7 @@ $queryWith = function (array $overrides) use ($filters): string {
   <?php if (!$items): ?>
     <div class="card empty-state">
       <strong>No items match</strong>
-      <p><?= $filters ? 'Try clearing the filters.' : 'Nothing has been listed yet — be the first to donate an item.' ?></p>
+      <p><?= $filters ? 'Try clearing the filters.' : 'Nothing has been listed yet - be the first to donate an item.' ?></p>
     </div>
   <?php else: ?>
 

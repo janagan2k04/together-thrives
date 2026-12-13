@@ -38,6 +38,19 @@ if (!function_exists('icon')) {
             'bar-chart'    => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
             'clipboard'    => '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M9 11h6M9 15h4"/>',
             'leaf'         => '<path d="M4 20A13 13 0 0 1 20 4a13 13 0 0 1-16 16Z"/><path d="M4 20 14 10"/>',
+            // Reuse used to borrow 'leaf', which cleanup already owns - the two
+            // sat next to each other in the sidebar wearing the same glyph.
+            // Traced from Lucide's own `recycle`. The hand-drawn approximation it
+            // replaces had arrowheads that did not sit on the ends of the arcs,
+            // so at 18px it read as three unrelated strokes.
+            'recycle'      => '<path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5"/>'
+                            . '<path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.784 1.784 0 0 0 0-1.775l-1.226-2.12"/>'
+                            . '<path d="m14 16-3 3 3 3"/>'
+                            . '<path d="M8.293 13.596 7.196 9.5 3.1 10.598"/>'
+                            . '<path d="m9.344 5.811 1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.784 1.784 0 0 1 1.546.888l3.943 6.843"/>'
+                            . '<path d="m13.378 9.633 4.096 1.098 1.097-4.096"/>',
+            // Disasters used to borrow 'bug', which the dengue map already owns.
+            'alert-triangle' => '<path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
             'more'         => '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
             'log-out'      => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
 

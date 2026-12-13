@@ -15,7 +15,7 @@ use Models\User;
 use Services\ReuseService;
 
 /**
- * MEMBER 4 — Reuse Item Listings. Full CRUD on `reuse_items`.
+ * MEMBER 4 - Reuse Item Listings. Full CRUD on `reuse_items`.
  *
  * /reuse and /reuse/{id} are open to guests; everything under /my/reuse is the
  * donor's own workspace and every write checks ownership before it runs.
@@ -90,7 +90,13 @@ class ItemListingController extends Controller
             $this->abort(404, 'That listing is no longer available.');
         }
 
-        if ($item['deleted_at'] !== null && !$this->ownsItem((int) $item['donor_id'])) {
+        $private = $item['deleted_at'] !== null
+            || !in_array($item['status'], ReuseItem::PUBLIC_STATUSES, true);
+
+        if ($private && !$this->ownsItem((int) $item['donor_id'])) {
+            // A listing awaiting approval, turned down, or withdrawn is the
+            // donor's own business. 404 rather than 403 - a stranger should not
+            // learn that the id exists at all.
             $this->abort(404, 'That listing is no longer available.');
         }
 
@@ -150,12 +156,13 @@ class ItemListingController extends Controller
         try {
             $id = $this->service->create((int) auth()['id'], $data, $photos);
         } catch (\RuntimeException $e) {
-            // Upload problems are the donor's to fix — show the message rather
+            // Upload problems are the donor's to fix - show the message rather
             // than a 500, and keep everything they typed.
             $this->bounce(['photos' => [$e->getMessage()]], $data);
         }
 
-        Session::flash('success', 'Your item is now listed.');
+        Session::flash('success',
+            'Listing submitted. An administrator reviews it before it appears in the browse grid.');
         $this->redirect('/reuse/' . $id);
     }
 
@@ -193,7 +200,9 @@ class ItemListingController extends Controller
             $this->bounce(['photos' => [$e->getMessage()]], $data);
         }
 
-        Session::flash('success', 'Listing updated.');
+        Session::flash('success', in_array($item['status'], [ITEM_AVAILABLE, ITEM_REJECTED], true)
+            ? 'Listing updated. It goes back to the administrator for review before the public sees the changes.'
+            : 'Listing updated.');
         $this->redirect('/my/reuse');
     }
 
@@ -221,7 +230,7 @@ class ItemListingController extends Controller
     }
 
     /**
-     * Put a withdrawn listing back. The counterpart of a soft delete — without
+     * Put a withdrawn listing back. The counterpart of a soft delete - without
      * it, "withdraw" would be indistinguishable from erasing the row.
      */
     public function relist(string $id): void
@@ -235,7 +244,8 @@ class ItemListingController extends Controller
 
         $this->service->relist((int) $item['id']);
 
-        Session::flash('success', 'Listing is live again.');
+        Session::flash('success',
+            'Listing restored. It goes back to the administrator for review before the public sees it.');
         $this->redirect('/my/reuse');
     }
 
@@ -246,7 +256,7 @@ class ItemListingController extends Controller
      * cannot match a two-segment stored path (the router compiles {param} to
      * [^/]+). Photos are therefore addressed by their row id.
      *
-     * A listing is public, so its photos are public — except once it has been
+     * A listing is public, so its photos are public - except once it has been
      * withdrawn, when only the donor and an administrator may still see them.
      */
     public function image(string $id): void
@@ -272,7 +282,7 @@ class ItemListingController extends Controller
      * that into an ordinary field error instead.
      *
      * "Availability Period" is on the Figma form but has no column in the
-     * frozen schema, so it is not collected — see WEEK1-CHECKLIST.md for the
+     * frozen schema, so it is not collected - see WEEK1-CHECKLIST.md for the
      * other fields dropped the same way.
      */
     private function rules(): array
@@ -302,7 +312,7 @@ class ItemListingController extends Controller
 
     /**
      * Send the donor back to the form with an error the Validator cannot
-     * produce — a rejected upload, mostly — without losing what they typed.
+     * produce - a rejected upload, mostly - without losing what they typed.
      */
     private function bounce(array $errors, array $data): never
     {

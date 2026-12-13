@@ -32,17 +32,10 @@
       <span class="field__error"><?= error_for('password') ?></span>
     </div>
 
-    <div class="auth-row">
-      <label class="check">
-        <input type="checkbox" name="remember" value="1" <?= old('remember') ? 'checked' : '' ?>>
-        <span class="check__box"><?= icon('check') ?></span>
-        <span class="check__text">Remember me</span>
-      </label>
+    <div class="auth-row auth-row--end">
       <a class="auth-link" href="<?= url('/forgot-password') ?>">Forgot password?</a>
     </div>
 
     <button type="submit" class="btn btn--auth">Sign In <?= icon('arrow-right') ?></button>
   </form>
-
-  <p class="auth-secure"><?= icon('shield-check') ?> Your data is protected and secure with us.</p>
 </div>

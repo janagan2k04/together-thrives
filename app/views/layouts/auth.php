@@ -1,6 +1,6 @@
 <?php
 /**
- * Split auth shell — brand panel on the left, form on the right.
+ * Split auth shell - brand panel on the left, form on the right.
  * Used by sign-in and every registration form.
  *
  * The view supplies the left panel through view data:
@@ -8,6 +8,9 @@
  *   asideAccent      string  second line, rendered in brand purple (optional)
  *   asideLede        string  supporting paragraph (optional)
  *   asideBenefits    array   [[icon, tint, title, description], …]
+ *   demoAccounts     array   [[name, role, email, password], …] - sign-in only,
+ *                            and it takes the place of asideBenefits rather than
+ *                            sitting beside them; both pinned to the panel foot.
  */
 require_once APP_PATH . '/views/partials/icons.php';
 ?>
@@ -36,7 +39,35 @@ require_once APP_PATH . '/views/partials/icons.php';
         <?php endif; ?>
       </div>
 
-      <?php if (!empty($asideBenefits)): ?>
+      <?php if (!empty($demoAccounts)): ?>
+        <?php /* Sign-in only. Demo scaffolding, so it is labelled as such and
+                 disappears entirely when DEMO_ACCOUNTS=false in .env. */ ?>
+        <div class="demo-accounts">
+          <div class="demo-accounts__head">
+            <strong>Demo accounts</strong>
+            <span>Press <em>Use</em> to fill the sign-in form.</span>
+          </div>
+
+          <?php foreach ($demoAccounts as [$name, $roleLabel, $email, $password]): ?>
+            <div class="demo-account">
+              <div class="demo-account__who">
+                <strong><?= e($name) ?></strong>
+                <span class="badge badge--neutral"><?= e($roleLabel) ?></span>
+              </div>
+              <div class="demo-account__creds">
+                <code><?= e($email) ?></code>
+                <span>·</span>
+                <code><?= e($password) ?></code>
+              </div>
+              <button type="button" class="btn btn--outline demo-account__use"
+                      data-demo-fill
+                      data-demo-email="<?= e($email) ?>"
+                      data-demo-password="<?= e($password) ?>">Use</button>
+            </div>
+          <?php endforeach; ?>
+        </div>
+
+      <?php elseif (!empty($asideBenefits)): ?>
         <div class="auth-benefits">
           <?php foreach ($asideBenefits as [$ico, $tint, $bTitle, $bDesc]): ?>
             <div class="auth-benefit">

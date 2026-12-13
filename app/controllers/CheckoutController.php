@@ -8,8 +8,8 @@ use Core\Session;
 /**
  * Sandbox payment checkout.
  *
- * One screen serving every module that takes money — supporting the platform,
- * a fund donation to a relief request, a campaign contribution — because they
+ * One screen serving every module that takes money - supporting the platform,
+ * a fund donation to a relief request, a campaign contribution - because they
  * all collect the same card fields. The gateway is not wired: `pay()` validates
  * the form, writes nothing, and shows the receipt screen.
  *

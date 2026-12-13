@@ -7,6 +7,10 @@ class MiddlewareRunner
         'auth'     => \Middleware\AuthMiddleware::class,
         'guest'    => \Middleware\GuestMiddleware::class,
         'role'     => \Middleware\RoleMiddleware::class,
+        // Deny-list counterpart to 'role'. Needed because 'role' is an allowlist
+        // and cannot say "anyone except a blood bank" on a page guests may also
+        // open — see BlockRoleMiddleware. Added with the group's agreement.
+        'block_role' => \Middleware\BlockRoleMiddleware::class,
         'csrf'     => \Middleware\CsrfMiddleware::class,
         'verified' => \Middleware\VerifiedMiddleware::class,
     ];

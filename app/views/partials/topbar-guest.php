@@ -11,8 +11,6 @@
   <div class="topbar__spacer"></div>
 
   <div class="topbar__right">
-    <span class="topbar__place"><?= icon('map-pin') ?> Colombo, Sri Lanka</span>
-    <span class="topbar__sep"></span>
     <a class="btn btn--outline" href="<?= url('/login') ?>">Sign In</a>
     <a class="btn btn--brand" href="<?= url('/register') ?>">Register</a>
   </div>

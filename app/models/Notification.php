@@ -4,10 +4,6 @@ namespace Models;
 use Core\Database;
 use Core\Model;
 
-/**
- * In-app notifications. The table has no `deleted_at` and no `updated_at`,
- * so soft delete is off — a notification is either read or removed outright.
- */
 class Notification extends Model
 {
     protected string $table = 'notifications';
@@ -15,16 +11,22 @@ class Notification extends Model
 
     protected array $fillable = ['user_id', 'title', 'body', 'category', 'link', 'read_at'];
 
-    /** Categories allowed by the ENUM — anything else is rejected by MySQL. */
     public const CATEGORY_VERIFICATION = 'verification';
     public const CATEGORY_SYSTEM       = 'system';
 
-    /** Newest first for the bell dropdown and the notifications page. */
-    public function forUser(int $userId, int $limit = 20): array
+    public function forUser(int $userId, int $limit = 20, ?string $category = null): array
     {
+        $where  = 'user_id = ?';
+        $params = [$userId];
+
+        if ($category !== null) {
+            $where   .= ' AND category = ?';
+            $params[] = $category;
+        }
+
         return Database::all(
-            "SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT {$limit}",
-            [$userId]
+            "SELECT * FROM notifications WHERE {$where} ORDER BY created_at DESC LIMIT " . (int) $limit,
+            $params
         );
     }
 
@@ -33,6 +35,22 @@ class Notification extends Model
         return (int) Database::value(
             "SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL",
             [$userId]
+        );
+    }
+
+    public function forOwner(int $id, int $userId): ?array
+    {
+        return Database::one(
+            "SELECT * FROM notifications WHERE id = ? AND user_id = ?",
+            [$id, $userId]
+        ) ?: null;
+    }
+
+    public function markRead(int $id, int $userId): void
+    {
+        Database::run(
+            "UPDATE notifications SET read_at = NOW() WHERE id = ? AND user_id = ? AND read_at IS NULL",
+            [$id, $userId]
         );
     }
 

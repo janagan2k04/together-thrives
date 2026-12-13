@@ -1,6 +1,6 @@
 <?php
 /**
- * Shared by Donate an Item and Edit Listing — "Donate an Item" frame from
+ * Shared by Donate an Item and Edit Listing - "Donate an Item" frame from
  * UI/Reuse/Reuse.svg. Expects $item (null when creating), $categories,
  * $cities, $conditions and $images.
  *
@@ -99,9 +99,9 @@ $value   = function (string $field, string $default = '') use ($item) {
 
   <div class="field-row">
     <div class="field <?= has_error('city_id') ? 'field--invalid' : '' ?>">
-      <label class="field__label" for="city_id">City <span class="req">*</span></label>
+      <label class="field__label" for="city_id">District <span class="req">*</span></label>
       <select class="field__select" id="city_id" name="city_id">
-        <option value="">Select your city</option>
+        <option value="">Select your district</option>
         <?php foreach ($cities as $city): ?>
           <option value="<?= e($city['id']) ?>" <?= (string) $value('city_id') === (string) $city['id'] ? 'selected' : '' ?>>
             <?= e($city['name']) ?>
@@ -122,7 +122,7 @@ $value   = function (string $field, string $default = '') use ($item) {
   <div class="form-actions">
     <a class="btn btn--outline" href="<?= url($isEdit ? '/my/reuse' : '/reuse') ?>">Cancel</a>
     <button class="btn btn--primary" type="submit">
-      <?= $isEdit ? 'Save Changes' : '+ Donate an Item' ?>
+      <?= $isEdit ? 'Save Changes' : 'Donate an Item' ?>
     </button>
   </div>
 </div>

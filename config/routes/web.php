@@ -1,6 +1,6 @@
 <?php
 /**
- * SHARED ROUTES — owned by the whole group.
+ * SHARED ROUTES - owned by the whole group.
  * Coordinate before editing this file. Module routes go in your own file.
  */
 use Core\Router;
@@ -50,7 +50,9 @@ return function (Router $r) {
         $r->get('/organizations',  'OrganizationController@index');
         $r->get('/organizations/{id}', 'OrganizationController@show');
 
-        // protected file serving — checks permission before streaming
-        $r->get('/file/{path}',    'FileController@serve');
+        // Protected file serving - checks permission before streaming.
+        // Two segments, because a stored path is always "folder/name.ext" and a
+        // single {param} compiles to ([^/]+), which can never match the slash.
+        $r->get('/file/{folder}/{name}', 'FileController@serve');
     });
 };

@@ -4,7 +4,7 @@
  * blood bank registration forms. The field is always named `document`.
  *
  * Caller sets:
- *   $docLabel     string  field label — leave empty when a section heading already names it
+ *   $docLabel     string  field label - leave empty when a section heading already names it
  *   $docNote      string  one-line instruction above the dropzone
  *   $docAccepted  array   list of acceptable document names
  */

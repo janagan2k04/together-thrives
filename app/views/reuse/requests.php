@@ -1,13 +1,25 @@
 <?php
 /**
  * The donor's request queue for one listing. No Figma frame exists for this
- * screen — the design covers the requester's side — so it follows the table
+ * screen - the design covers the requester's side - so it follows the table
  * pattern used elsewhere in the project.
+ *
+ * Message opens the thread at /reuse/requests/{id}/messages, which the
+ * requester reaches from their own side. Neither party is shown the other's
+ * phone number, so before that thread existed a pickup could only be arranged
+ * through the one line typed into the request form.
  */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $states   = \Models\Reuse\ItemRequest::STATUSES;
 $statuses = \Models\Reuse\ReuseItem::STATUSES;
+
+/*
+ * An administrator can open this queue - ownedOrFail() allows it - but is not a
+ * party to the conversation and gets 403 on the thread. Drawing the button for
+ * them would be a link to a 403.
+ */
+$mayMessage = (int) $item['donor_id'] === (int) auth()['id'];
 $selected = null;
 foreach ($requests as $r) {
     if ($r['status'] === 'selected') { $selected = $r; break; }
@@ -44,15 +56,22 @@ foreach ($requests as $r) {
     <div class="card" style="margin-bottom: var(--s-5)">
       <strong><?= e($selected['requester_name']) ?> is collecting this item.</strong>
       <p class="page-header__sub">
-        Once they have it, mark the donation as complete — that is what starts
+        Once they have it, mark the donation as complete - that is what starts
         their fair-distribution cooldown.
       </p>
-      <form method="post" action="<?= url('/my/reuse/requests/' . $selected['id'] . '/handover') ?>" class="form-actions">
-        <?= csrf_field() ?>
-        <button class="btn btn--primary" data-confirm="Confirm that <?= e($selected['requester_name']) ?> has received this item?">
-          Mark as handed over
-        </button>
-      </form>
+      <div class="form-actions">
+        <?php if ($mayMessage): ?>
+          <a class="btn btn--outline" href="<?= url('/reuse/requests/' . $selected['id'] . '/messages') ?>">
+            Message <?= e($selected['requester_name']) ?>
+          </a>
+        <?php endif; ?>
+        <form method="post" action="<?= url('/my/reuse/requests/' . $selected['id'] . '/handover') ?>" class="inline">
+          <?= csrf_field() ?>
+          <button class="btn btn--primary" data-confirm="Confirm that <?= e($selected['requester_name']) ?> has received this item?">
+            Mark as handed over
+          </button>
+        </form>
+      </div>
     </div>
   <?php endif; ?>
 
@@ -66,7 +85,7 @@ foreach ($requests as $r) {
       <table class="table">
         <thead>
           <tr>
-            <th>Requester</th><th>Message</th><th>Asked</th><th>Status</th><th></th>
+            <th>Requester</th><th>Their note</th><th>Asked</th><th>Status</th><th></th>
           </tr>
         </thead>
         <tbody>
@@ -74,24 +93,21 @@ foreach ($requests as $r) {
           <tr>
             <td>
               <div class="cell-item__title"><?= e($r['requester_name']) ?></div>
-              <div class="link-muted"><?= e($r['requester_city'] ?: '—') ?></div>
+              <div class="link-muted"><?= e($r['requester_city'] ?: '-') ?></div>
               <div class="request-flags">
                 <?php if ((int) $r['is_disaster_affected'] === 1): ?>
-                  <?php // "Verified" is only claimable once an administrator has read the letter. ?>
-                  <?php if (($r['gs_status'] ?? null) === MOD_APPROVED): ?>
-                    <span class="badge badge--success">Verified disaster-affected</span>
+                  <span class="badge badge--pending">Disaster-affected</span>
+                  <?php if (!empty($r['gs_verification_id'])): ?>
+                    <a class="badge badge--neutral" href="<?= url('/my/reuse/requests/' . $r['id'] . '/letter') ?>" target="_blank">
+                      View GS letter
+                    </a>
                   <?php else: ?>
-                    <span class="badge badge--pending">Disaster-affected (claimed)</span>
+                    <span class="link-muted">No GS letter attached</span>
                   <?php endif; ?>
-                <?php endif; ?>
-                <?php if (!empty($r['gs_verification_id'])): ?>
-                  <a class="badge badge--neutral" href="<?= url('/my/reuse/requests/' . $r['id'] . '/letter') ?>" target="_blank">
-                    GS letter (<?= e($r['gs_status'] ?? MOD_PENDING) ?>)
-                  </a>
                 <?php endif; ?>
               </div>
             </td>
-            <td><p class="request-reason"><?= e($r['reason'] ?: '—') ?></p></td>
+            <td><p class="request-reason"><?= e($r['reason'] ?: '-') ?></p></td>
             <td><?= e(time_ago($r['created_at'])) ?></td>
             <td>
               <span class="badge <?= $r['status'] === 'selected' ? 'badge--success' : ($r['status'] === 'pending' ? 'badge--pending' : 'badge--neutral') ?>">
@@ -99,8 +115,13 @@ foreach ($requests as $r) {
               </span>
             </td>
             <td>
-              <?php if ($r['status'] === 'pending' && !$selected && $item['status'] === ITEM_AVAILABLE): ?>
-                <div class="row-actions">
+              <div class="row-actions">
+                <?php if ($mayMessage): ?>
+                  <a class="btn btn--outline btn--sm"
+                     href="<?= url('/reuse/requests/' . $r['id'] . '/messages') ?>">Message</a>
+                <?php endif; ?>
+
+                <?php if ($r['status'] === 'pending' && !$selected && $item['status'] === ITEM_AVAILABLE): ?>
                   <form method="post" action="<?= url('/my/reuse/requests/' . $r['id'] . '/select') ?>" class="inline">
                     <?= csrf_field() ?>
                     <button class="btn btn--primary btn--sm"
@@ -115,8 +136,8 @@ foreach ($requests as $r) {
                       Decline
                     </button>
                   </form>
-                </div>
-              <?php endif; ?>
+                <?php endif; ?>
+              </div>
             </td>
           </tr>
         <?php endforeach; ?>

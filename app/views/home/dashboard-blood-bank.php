@@ -4,110 +4,99 @@
  *
  * Blood-Org.svg starts at the campaign list, so like the organization dashboard
  * this follows the GN frame's shape. Every link here is a route a blood bank is
- * actually allowed to open — the week 2 sign-off found this role staring at a
+ * actually allowed to open - the week 2 sign-off found this role staring at a
  * sidebar of 403s, and that must not come back.
+ *
+ * Every number below is counted from `blood_campaigns`, passed in by
+ * HomeController::dashboardData(). It used to be a hard-coded list of three
+ * camps, which disagreed with /my/blood - that page reads the table, so it said
+ * "create your first campaign" while this one claimed three were posted.
+ *
+ * The Critical Requests panel is gone with it: those rows were sample data with
+ * no model behind them, and /blood/critical/* is closed to this role anyway.
  */
 require_once APP_PATH . '/views/partials/icons.php';
 
-$camps = [
-    ['Colombo General Hospital Camp', 'Published', 'active',  '28 Jun 2026', '86 / 120 donors'],
-    ['Kandy Town Hall Drive',         'Published', 'active',  '05 Jul 2026', '31 / 80 donors'],
-    ['Negombo Community Camp',        'Pending',   'pending', '19 Jul 2026', 'Awaiting approval'],
-];
+use Models\Blood\BloodCampaign;
 
-$critical = [
-    ['O+',  'City General Hospital', '2 units', 'Today'],
-    ['AB-', 'Teaching Hospital Karapitiya', '1 unit', 'Tomorrow'],
-];
+$published = (int) ($counts[EVENT_PUBLISHED] ?? 0);
+$pending   = (int) ($counts[MOD_PENDING] ?? 0);
+$donors    = array_sum(array_map(static fn($c) => (int) $c['registered'], $camps));
 ?>
 
 <div class="page-head">
   <div class="page-head__text">
     <h1>Welcome back, <?= e($user['full_name'] ?? '') ?>!</h1>
-    <p>Campaigns, donors and critical requests at a glance.</p>
+    <p>Campaigns and donors at a glance.</p>
   </div>
   <div class="page-head__actions">
-    <a class="btn btn--primary" href="<?= url('/my/blood/create') ?>">New Campaign</a>
+    <a class="btn btn--blood" href="<?= url('/my/blood/create') ?>">New Campaign</a>
   </div>
 </div>
 
 <div class="stat-grid stat-grid--4">
   <a class="stat stat--green" href="<?= url('/my/blood') ?>">
-    <div class="stat__label">Active Campaigns</div>
-    <div class="stat__value">2</div>
-    <div class="stat__hint">1 awaiting approval</div>
+    <div class="stat__label">Published Campaigns</div>
+    <div class="stat__value"><?= e($published) ?></div>
+    <div class="stat__hint">Visible to donors</div>
+  </a>
+  <a class="stat stat--amber" href="<?= url('/my/blood') ?>">
+    <div class="stat__label">Awaiting Approval</div>
+    <div class="stat__value"><?= e($pending) ?></div>
+    <div class="stat__hint">With an administrator</div>
   </a>
   <a class="stat stat--blue" href="<?= url('/my/blood') ?>">
     <div class="stat__label">Registered Donors</div>
-    <div class="stat__value">117</div>
+    <div class="stat__value"><?= e($donors) ?></div>
     <div class="stat__hint">Across all camps</div>
   </a>
-  <a class="stat stat--red" href="<?= url('/blood') ?>">
-    <div class="stat__label">Critical Requests</div>
-    <div class="stat__value">2</div>
-    <div class="stat__hint">Awaiting matched donors</div>
-  </a>
-  <a class="stat stat--amber" href="<?= url('/my/blood') ?>">
-    <div class="stat__label">Units Collected</div>
-    <div class="stat__value">64</div>
-    <div class="stat__hint">This month</div>
+  <a class="stat stat--red" href="<?= url('/my/blood') ?>">
+    <div class="stat__label">Campaigns Organised</div>
+    <div class="stat__value"><?= e($stats['organised'] ?? 0) ?></div>
+    <div class="stat__hint">All time</div>
   </a>
 </div>
 
-<div class="split">
-  <section class="panel">
-    <div class="panel__head">
-      <h2>My Blood Campaigns</h2>
-      <a class="btn-mini" href="<?= url('/my/blood') ?>">Manage</a>
+<section class="panel" style="margin-top:var(--s-5)">
+  <div class="panel__head">
+    <h2>My Blood Campaigns</h2>
+    <a class="btn-mini" href="<?= url('/my/blood') ?>">Manage</a>
+  </div>
+
+  <?php if (!$camps): ?>
+    <div class="panel__body">
+      <div class="empty-state">
+        <p>You have not posted a blood donation campaign yet.</p>
+        <a class="btn btn--blood" href="<?= url('/my/blood/create') ?>">Create your first campaign</a>
+      </div>
     </div>
+  <?php else: ?>
     <div class="panel__body panel__body--flush">
       <table class="data-table">
         <thead><tr><th>Campaign</th><th>Status</th><th>Date</th><th>Donors</th></tr></thead>
         <tbody>
-          <?php foreach ($camps as [$title, $status, $tone, $date, $donors]): ?>
+          <?php foreach ($camps as $c): ?>
             <tr>
-              <td class="cell-title"><?= e($title) ?></td>
-              <td><span class="pill pill--<?= e($tone) ?>"><?= e($status) ?></span></td>
-              <td><?= e($date) ?></td>
-              <td><?= e($donors) ?></td>
+              <td class="cell-title">
+                <a href="<?= url('/my/blood/' . $c['id']) ?>"><?= e($c['title']) ?></a>
+              </td>
+              <td>
+                <span class="pill pill--<?= e(BloodCampaign::TONES[$c['status']] ?? 'pending') ?>">
+                  <?= e(BloodCampaign::STATUSES[$c['status']] ?? $c['status']) ?>
+                </span>
+              </td>
+              <td><?= e(format_date($c['campaign_date'])) ?></td>
+              <td>
+                <?php if ($c['status'] === MOD_PENDING): ?>
+                  Awaiting approval
+                <?php else: ?>
+                  <?= e($c['registered']) ?> / <?= e($c['target_donors']) ?> donors
+                <?php endif; ?>
+              </td>
             </tr>
           <?php endforeach; ?>
         </tbody>
       </table>
     </div>
-  </section>
-
-  <div class="stack">
-    <section class="panel">
-      <div class="panel__head"><h2 style="color:var(--red-dark)">Critical Requests</h2></div>
-      <div class="panel__body stack">
-        <?php foreach ($critical as [$group, $where, $units, $when]): ?>
-          <div class="row-between">
-            <div>
-              <strong style="font-size:var(--fs-sm)"><?= e($group) ?> — <?= e($units) ?></strong>
-              <div class="muted"><?= e($where) ?></div>
-              <small class="muted" style="font-size:var(--fs-xs)">Needed <?= e($when) ?></small>
-            </div>
-            <a class="btn-mini btn-mini--danger" href="<?= url('/blood') ?>">Open</a>
-          </div>
-        <?php endforeach; ?>
-      </div>
-    </section>
-
-    <section class="panel">
-      <div class="panel__head"><h2>Quick Actions</h2></div>
-      <div class="panel__body stack">
-        <a class="btn btn--outline btn--block" href="<?= url('/my/blood/create') ?>">Schedule a camp</a>
-        <a class="btn btn--outline btn--block" href="<?= url('/blood') ?>">Browse all campaigns</a>
-        <a class="btn btn--outline btn--block" href="<?= url('/organizations') ?>">Find partner organizations</a>
-        <a class="btn btn--outline btn--block" href="<?= url('/profile') ?>">Edit profile</a>
-      </div>
-    </section>
-  </div>
-</div>
-
-<p class="sample-note" style="margin-top:var(--s-5)">
-  <?= icon('help-circle') ?>
-  Campaign and donor figures are interim samples. They become real when Member 3's blood
-  module lands in weeks 4–5.
-</p>
+  <?php endif; ?>
+</section>

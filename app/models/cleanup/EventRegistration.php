@@ -4,37 +4,53 @@ namespace Models\Cleanup;
 use Core\Database;
 use Core\Model;
 
+/**
+ * A volunteer's sign-up for one cleanup campaign.
+ *
+ * The lifecycle the organiser's attendance screen drives:
+ *
+ *   pending    - the volunteer signed up, the organiser has not decided yet.
+ *   confirmed  - the organiser approved them. Only a confirmed volunteer can be
+ *                checked in, which is why Approve and Check In are two buttons
+ *                and not one.
+ *   cancelled  - withdrawn. Counted out of "Registered" everywhere.
+ *
+ * `UNIQUE KEY uq_event_user (event_id, user_id)` is what stops a double
+ * registration, so `alreadyJoined()` below is a courtesy check for the form, not
+ * the guarantee - the database is.
+ *
+ * Check-in lives in its own table (`attendance`), one row per registration, so
+ * every read here LEFT JOINs it. A volunteer with no attendance row has simply
+ * not arrived.
+ */
 class EventRegistration extends Model
 {
     protected string $table = 'event_registrations';
     protected array  $fillable = [
         'event_id', 'user_id', 'emergency_contact_name', 'emergency_contact_phone',
-        'skills', 'attend_dates', 'status', 'work_area_id',
+        'skills', 'status', 'work_area_id',
     ];
 
-    public static function packDates(array $dates): ?string
-    {
-        $dates = array_values(array_unique(array_filter($dates)));
-        sort($dates);
-
-        return $dates ? implode(',', $dates) : null;
-    }
-
-    public static function unpackDates(?string $stored): array
-    {
-        $stored = trim((string) $stored);
-
-        return $stored === '' ? [] : array_filter(array_map('trim', explode(',', $stored)));
-    }
-
+    /** `status` ENUM, worded as the organiser screen shows it. */
     public const STATUSES = [
         'pending'   => 'Pending',
         'confirmed' => 'Confirmed',
         'cancelled' => 'Cancelled',
     ];
 
+    /**
+     * Every volunteer on one campaign, with their check-in and work area.
+     *
+     * The four filters are the chips across the top of the screen. `checked_in`
+     * and `not_checked` are attendance states rather than registration states,
+     * which is why they are not simply `status = ?`.
+     */
     public function forEvent(int $eventId, array $filters = []): array
     {
+        // Cancelled sign-ups are left out, because every count beside this list
+        // leaves them out - `registered` on the campaign, the "All (n)" chip and
+        // "Showing n of n" all come from countFor(). A row in the table that no
+        // count admits to is how a correct list reads as a wrong one.
         $where  = "r.event_id = ? AND r.deleted_at IS NULL AND r.status <> 'cancelled'";
         $params = [$eventId];
 
@@ -62,7 +78,7 @@ class EventRegistration extends Model
         }
 
         return Database::all(
-            "SELECT r.id, r.status, r.skills, r.attend_dates, r.work_area_id, r.created_at,
+            "SELECT r.id, r.status, r.skills, r.work_area_id, r.created_at,
                     u.id AS user_id, u.full_name, u.phone, u.nic,
                     ct.name AS city,
                     w.name AS work_area,
@@ -78,6 +94,7 @@ class EventRegistration extends Model
         );
     }
 
+    /** One registration with the campaign it belongs to, for ownership checks. */
     public function findWithEvent(int $id): ?array
     {
         return Database::one(
@@ -90,6 +107,7 @@ class EventRegistration extends Model
         );
     }
 
+    /** The volunteer's own row for a campaign, whatever state it is in. */
     public function forUserAndEvent(int $userId, int $eventId): ?array
     {
         return Database::one(
@@ -100,12 +118,14 @@ class EventRegistration extends Model
         );
     }
 
+    /** True once the member has a live sign-up, so the form can say so first. */
     public function alreadyJoined(int $userId, int $eventId): bool
     {
         $row = $this->forUserAndEvent($userId, $eventId);
         return $row !== null && $row['status'] !== 'cancelled';
     }
 
+    /** Places taken, counted the way cardColumns() counts them. */
     public function countFor(int $eventId): int
     {
         return (int) Database::value(
@@ -115,12 +135,17 @@ class EventRegistration extends Model
         );
     }
 
+    /**
+     * The campaigns this member has signed up for, newest first.
+     *
+     * Used by My Activities and the community dashboard, so it carries enough
+     * of the campaign to draw a card without a second query.
+     */
     public function forUser(int $userId, int $limit = PER_PAGE): array
     {
         return Database::all(
-            "SELECT r.id, r.status, r.attend_dates, r.created_at,
-                    e.id AS event_id, e.title, e.event_date, e.event_end_date,
-                    e.start_time, e.end_time,
+            "SELECT r.id, r.status, r.created_at,
+                    e.id AS event_id, e.title, e.event_date, e.start_time, e.end_time,
                     e.meeting_point, e.status AS event_status,
                     ct.name AS city,
                     o.org_name AS organiser,
@@ -137,6 +162,12 @@ class EventRegistration extends Model
         );
     }
 
+    /**
+     * Campaigns this member attended - a confirmed sign-up with a check-in.
+     *
+     * This is the honest answer to "how many cleanups have you joined": turning
+     * up is what counts, not signing up.
+     */
     public function attendedCount(int $userId): int
     {
         return (int) Database::value(

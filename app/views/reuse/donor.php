@@ -73,7 +73,7 @@ $cells = [
           <?php foreach ($reviews as $review): ?>
             <div class="donor-card__meta" style="margin-bottom: var(--s-4)">
               <strong><?= e($review['recipient_name']) ?></strong>
-              — <?= str_repeat('★', (int) $review['rating']) ?>
+              - <?= str_repeat('★', (int) $review['rating']) ?>
               <span class="link-muted"><?= e(time_ago($review['created_at'])) ?></span>
               <p><?= e($review['comment'] ?: '') ?></p>
             </div>
@@ -97,7 +97,7 @@ $cells = [
         <div class="guide-card__head"><?= icon('help-circle') ?> Safety Reminder</div>
         <p class="page-header__sub">
           Always arrange handover in a public place. Never share bank details or
-          make payments for reuse items — all listings are free.
+          make payments for reuse items - all listings are free.
         </p>
       </div>
     </aside>

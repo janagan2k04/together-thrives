@@ -6,7 +6,7 @@ use Core\Request;
 use Core\Session;
 
 /**
- * "Support the System" — the fund-donation-to-the-platform screen linked from
+ * "Support the System" - the fund-donation-to-the-platform screen linked from
  * every sidebar. Until this page existed the link answered 500 on every role,
  * which is the open action the week 1 checklist asked someone to pick up.
  *
@@ -38,7 +38,7 @@ class SupportController extends Controller
             ['amount' => $amount]
         );
 
-        Session::flash('info', 'Sandbox checkout — no money moves and nothing is stored.');
+        Session::flash('info', 'Sandbox checkout - no money moves and nothing is stored.');
         $this->redirect('/checkout?purpose=support&amount=' . (int) $data['amount']);
     }
 }

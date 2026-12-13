@@ -1,5 +1,5 @@
 <?php
-/** "GN - Report a Disaster" — four grouped cards, exactly as the frame orders them. */
+/** "GN - Report a Disaster" - four grouped cards, exactly as the frame orders them. */
 require_once APP_PATH . '/views/partials/icons.php';
 ?>
 

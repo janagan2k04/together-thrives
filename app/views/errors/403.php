@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>403 — TogetherThrives</title>
+  <title>403 - TogetherThrives</title>
   <link rel="stylesheet" href="<?= asset('css/main.css') ?>">
 </head>
 <body class="error-body">

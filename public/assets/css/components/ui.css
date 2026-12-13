@@ -1,3 +1,12 @@
+/* ---------- icons ----------
+   Every icon() call emits <svg class="icon" viewBox="0 0 24 24"> with no width
+   or height attribute, and base/reset.css gives svg `display:block`. Without a
+   size somewhere the icon stretches to the width of whatever contains it - that
+   is how the map pin on a reuse listing came out the full width of the column.
+   Every deliberate size in pages/*.css is written `.parent .icon`, two
+   selectors, so it still wins over this one-selector default. */
+.icon { width: 16px; height: 16px; flex: none; }
+
 /* ---------- buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -35,9 +44,10 @@
   border: 1px solid var(--field-border); border-radius: var(--r-md);
   background: var(--field-bg); color: var(--ink);
 }
+/* No focus ring: the group asked for the highlight off on every field, on every
+   page. Only the background lifts to white so the field still reads as live. */
 .field__input:focus, .field__select:focus, .field__textarea:focus {
-  outline: none; border-color: var(--green); background: var(--surface);
-  box-shadow: 0 0 0 3px var(--green-tint);
+  outline: none; background: var(--surface);
 }
 .field__textarea { min-height: 120px; resize: vertical; }
 .field__error { display: block; margin-top: 5px; font-size: var(--fs-xs); color: var(--red); }
@@ -58,6 +68,19 @@
 .badge--success  { background: var(--status-success-bg); color: var(--status-success-fg); }
 .badge--danger   { background: var(--status-danger-bg);  color: var(--status-danger-fg); }
 .badge--neutral  { background: var(--surface-3);         color: var(--muted); }
+
+/*
+ * Colour-word aliases. Four models name their badge tones by colour
+ * (`green`, `amber`, `blue`, `red`) rather than by meaning, because the same
+ * colour carries different meanings per module - `open` is green on a donation
+ * request and `available` is green on a reuse listing. Views print
+ * `badge--<tone>` straight from those maps, so every value one can hold needs a
+ * rule here or the badge renders unstyled.
+ */
+.badge--green  { background: var(--status-success-bg); color: var(--status-success-fg); }
+.badge--amber  { background: var(--status-pending-bg); color: var(--status-pending-fg); }
+.badge--red    { background: var(--status-danger-bg);  color: var(--status-danger-fg); }
+.badge--blue   { background: var(--blue-tint);         color: var(--blue); }
 
 /* ---------- alerts ---------- */
 .flash-stack { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); }
@@ -104,4 +127,24 @@
 .site-footer__bottom {
   margin-top: var(--s-6); padding-top: var(--s-4);
   border-top: 1px solid #374151; font-size: var(--fs-xs);
+}
+
+/* ---------- chosen-file receipt ----------
+   Written by core/app.js after any <input type="file">. Every upload field gets
+   one, so a PDF is acknowledged the same way a photo is - before this only the
+   registration document partial said anything back. */
+.file-chosen {
+  list-style: none; margin-top: var(--s-3); display: grid; gap: 6px;
+}
+.file-chosen[hidden] { display: none; }
+.file-chosen li {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--surface-2); font-size: var(--fs-xs); color: var(--ink-2);
+  word-break: break-all;
+}
+.file-chosen__tick {
+  display: grid; place-items: center; flex: none;
+  width: 18px; height: 18px; border-radius: var(--r-pill);
+  background: var(--green); color: #fff; font-size: 11px; line-height: 1;
 }

@@ -10,7 +10,7 @@ use Core\Model;
  * the cooldown expires, so more people get helped.
  *
  * This table has no `created_at`, `updated_at` or `deleted_at` at all, which
- * means none of the inherited writes work — create() appends created_at,
+ * means none of the inherited writes work - create() appends created_at,
  * update() appends updated_at, and delete() would soft delete. Everything here
  * goes through Database::run().
  */

@@ -9,7 +9,7 @@ namespace Services;
  * The raw token travels in the link; only its SHA-256 hash is stored. A leaked
  * `password_resets` table therefore cannot be used to take over accounts, and
  * the hash is a fixed 64 characters so it fits the VARCHAR(255) token columns.
- * Storing the hash also makes lookup safe — we search by hash rather than
+ * Storing the hash also makes lookup safe - we search by hash rather than
  * comparing the secret in PHP, so there is no string comparison to time.
  */
 final class Token
@@ -20,7 +20,7 @@ final class Token
     /** Confirming an address is not urgent, and people read mail late. */
     public const VERIFY_TTL = '+48 hours';
 
-    /** 32 random bytes — 64 hex characters, safe to put in a URL as-is. */
+    /** 32 random bytes - 64 hex characters, safe to put in a URL as-is. */
     public static function create(): string
     {
         return bin2hex(random_bytes(32));

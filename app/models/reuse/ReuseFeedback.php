@@ -7,7 +7,7 @@ use Core\Model;
 /**
  * A recipient's rating of a donation. Shown on the public donor profile.
  * The table has `deleted_at` but no `updated_at`, so the inherited update()
- * cannot be used — a review is written once and not edited.
+ * cannot be used - a review is written once and not edited.
  */
 class ReuseFeedback extends Model
 {
@@ -35,7 +35,7 @@ class ReuseFeedback extends Model
      *
      * There is no unique key on (item_id, recipient_id) in the frozen schema,
      * so nothing at the database level stops a second review. This is the check
-     * that does — call it before writing.
+     * that does - call it before writing.
      */
     public function existsFor(int $itemId, int $recipientId): bool
     {

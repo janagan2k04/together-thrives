@@ -1,12 +1,12 @@
 /* =========================================================
-   MEMBER 4 — Reuse Items.
+   MEMBER 4 - Reuse Items.
    Built from UI/Reuse/Reuse.svg. Colours come from variables.css only.
    ========================================================= */
 
 .reuse-page { max-width: 1180px; }
 
 /* Signed in, .app-main supplies the padding. The guest shell has none of its
-   own — the landing page wants full-bleed bands — so a module page rendered
+   own - the landing page wants full-bleed bands - so a module page rendered
    for a guest has to pad itself. */
 .guest-body .reuse-page {
   padding: var(--s-6) clamp(var(--s-4), 6vw, var(--page-pad));
@@ -37,7 +37,7 @@
   color: var(--ink-2); font-size: var(--fs-sm); font-weight: 500;
 }
 .reuse-filters__search input:focus, .reuse-filters select:focus {
-  outline: none; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-tint);
+  outline: none; box-shadow: none;
 }
 
 .reuse-section {
@@ -215,7 +215,7 @@
 
 .photo-drop {
   /* It is a <label> wrapping the file input, so it needs to be told to be a
-     block — inline, the dashed box fragments across lines. */
+     block - inline, the dashed box fragments across lines. */
   display: block;
   border: 1.5px dashed #cdbdf3; border-radius: var(--r-lg);
   background: #fbfaff; padding: var(--s-8); text-align: center; cursor: pointer;
@@ -250,6 +250,12 @@
 .guide-note strong { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--green-dark); }
 .guide-note .icon { width: 15px; height: 15px; }
 .guide-note p { font-size: var(--fs-xs); color: var(--ink-2); margin-top: 5px; line-height: 1.5; }
+/* The five fair-distribution rules. Numbered on purpose - they are applied in
+   this order by ItemRequestService::blockedReason(). */
+.guide-rules { margin: var(--s-3) 0 0; padding-left: 18px; display: grid; gap: 8px; }
+.guide-rules li { font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.5; }
+.guide-rules li::marker { color: var(--green-dark); font-weight: 700; }
+.guide-rules strong { color: var(--ink); font-weight: 600; }
 
 /* ---------- request modal + requests table ---------- */
 .modal-backdrop {
@@ -295,7 +301,7 @@
 .request-reason { font-size: var(--fs-sm); color: var(--ink-2); max-width: 420px; line-height: 1.5; }
 .request-flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
-/* My Activities — recipient's review of a donor.
+/* My Activities - recipient's review of a donor.
    The star row is laid out in reverse so that "every star up to the one I am
    pointing at" is a plain sibling selector: in DOM order 5 comes first, so the
    lower numbers are the ones that follow a checked input. */
@@ -314,7 +320,7 @@
 .rating-stars label:hover,
 .rating-stars label:hover ~ label,
 .rating-stars input:checked ~ label { color: var(--amber); }
-.rating-stars input:focus-visible + label { outline: 2px solid var(--brand); outline-offset: 2px; }
+.rating-stars input:focus-visible + label { outline: none; }
 
 .rating-given { color: var(--amber); font-size: var(--fs-base); letter-spacing: 1px; }
 
@@ -325,3 +331,7 @@
   .item-grid, .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .item-detail, .reuse-form-grid { grid-template-columns: 1fr; }
 }
+
+/* The donor's profile photo, where they have set one. */
+.donor-card__avatar { overflow: hidden; }
+.donor-card__avatar img { width: 100%; height: 100%; object-fit: cover; }

@@ -10,11 +10,7 @@
 </head>
 <body class="app-body">
 
-  <?php
-    // The admin area has its own topbar — wider search, unread counts, no public nav.
-    $topbar = Auth::role() === ROLE_ADMIN ? 'topbar-admin' : 'topbar-user';
-    require APP_PATH . "/views/partials/{$topbar}.php";
-  ?>
+  <?php require APP_PATH . '/views/partials/topbar.php'; ?>
 
   <div class="app-shell">
     <?php

@@ -99,18 +99,6 @@
       </div>
     </div>
 
-    <div class="field <?= has_error('terms') ? 'field--invalid' : '' ?>">
-      <label class="check">
-        <input type="checkbox" name="terms" value="1" <?= old('terms') ? 'checked' : '' ?>>
-        <span class="check__box"><?= icon('check') ?></span>
-        <span class="check__text">
-          I agree to the <a href="<?= url('/about') ?>">Terms of Service</a>
-          and <a href="<?= url('/about') ?>">Privacy Policy</a>
-        </span>
-      </label>
-      <span class="field__error"><?= error_for('terms') ?></span>
-    </div>
-
     <button type="submit" class="btn btn--auth">Create Account <?= icon('arrow-right') ?></button>
   </form>
 

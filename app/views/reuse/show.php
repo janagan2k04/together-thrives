@@ -50,7 +50,7 @@ $initials  = mb_strtoupper(mb_substr($item['donor_name'], 0, 1));
       </div>
 
       <div class="item-detail__where">
-        <span><?= icon('map-pin') ?><?= e($item['city']) ?>, <?= e($item['district']) ?></span>
+        <span><?= icon('map-pin') ?><?= e($item['district']) ?></span>
         <span><?= icon('clock') ?>Posted <?= e(time_ago($item['created_at'])) ?></span>
       </div>
 
@@ -91,6 +91,29 @@ $initials  = mb_strtoupper(mb_substr($item['donor_name'], 0, 1));
             </div>
           </div>
 
+          <?php /* The requester's half of the handover. The donor has the same
+                    pair on their own request queue - either side may close it. */ ?>
+          <div class="row-actions" style="margin-top:var(--s-4)">
+            <a class="btn btn--outline" href="<?= url('/reuse/requests/' . $myRequest['id'] . '/messages') ?>">
+              Message the donor
+            </a>
+            <?php if ($myRequest['status'] === 'selected' && $item['status'] === ITEM_RESERVED): ?>
+              <form method="post" action="<?= url('/reuse/requests/' . $myRequest['id'] . '/received') ?>" class="inline">
+                <?= csrf_field() ?>
+                <button class="btn btn--primary"
+                        data-confirm="Confirm you have collected this item?">
+                  I have received it
+                </button>
+              </form>
+            <?php endif; ?>
+          </div>
+          <?php if ($myRequest['status'] === 'selected' && $item['status'] === ITEM_RESERVED): ?>
+            <p class="item-cta__note">
+              <?= icon('help-circle') ?>
+              Confirming starts your fair-distribution cooldown for this category.
+            </p>
+          <?php endif; ?>
+
         <?php elseif (!is_logged_in()): ?>
           <p class="item-cta__hint">Sign in to ask the donor for this item.</p>
           <a class="btn btn--primary btn--lg btn--block" href="<?= url('/login') ?>">Sign in to request</a>
@@ -104,7 +127,7 @@ $initials  = mb_strtoupper(mb_substr($item['donor_name'], 0, 1));
         <?php else: ?>
           <p class="item-cta__hint">Disaster-affected? You can attach your GS letter in the next step.</p>
           <button class="btn btn--primary btn--lg btn--block" data-open-request>
-            <?= icon('gift') ?> Request this item
+            Request this item
           </button>
           <p class="item-cta__note">
             <?= icon('help-circle') ?>
@@ -116,7 +139,13 @@ $initials  = mb_strtoupper(mb_substr($item['donor_name'], 0, 1));
   </div>
 
   <div class="donor-card">
-    <span class="donor-card__avatar"><?= e($initials) ?></span>
+    <span class="donor-card__avatar">
+      <?php if (!empty($item['donor_avatar'])): ?>
+        <img src="<?= url('/avatar/' . $item['donor_id']) ?>" alt="">
+      <?php else: ?>
+        <?= e($initials) ?>
+      <?php endif; ?>
+    </span>
     <div>
       <div class="donor-card__name">
         <?= e($item['donor_name']) ?>
@@ -137,7 +166,7 @@ $initials  = mb_strtoupper(mb_substr($item['donor_name'], 0, 1));
     <h2 class="reuse-section">Similar items</h2>
     <div class="item-grid">
       <?php
-        // _card.php reads $item, so park this page's listing and put it back —
+        // _card.php reads $item, so park this page's listing and put it back -
         // the request modal below still needs it.
         $listing = $item;
         foreach ($similar as $item) {

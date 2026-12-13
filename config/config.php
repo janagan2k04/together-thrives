@@ -30,13 +30,13 @@ return [
         'port'      => (int) $get('MAIL_PORT', 587),
         'user'      => $get('MAIL_USER', ''),
         'pass'      => $get('MAIL_PASS', ''),
-        'from'      => $get('MAIL_FROM', 'noreply@togetherthrives.lk'),
+        'from'      => $get('MAIL_FROM', 'noreply@togetherthrives.com'),
         'from_name' => 'TogetherThrives',
     ],
 
     'upload' => [
         'max_mb' => 5,
-        'images' => ['jpg', 'png', 'webp'],
+        'images' => ['jpg', 'png'],
         'docs'   => ['pdf', 'jpg', 'png'],
     ],
 
@@ -44,4 +44,6 @@ return [
         'host' => $get('WS_HOST', '127.0.0.1'),
         'port' => (int) $get('WS_PORT', 8080),
     ],
+
+    'demo_accounts' => filter_var($get('DEMO_ACCOUNTS', 'true'), FILTER_VALIDATE_BOOL),
 ];

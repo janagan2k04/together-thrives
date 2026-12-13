@@ -56,10 +56,17 @@ class ItemRequestController extends Controller
 
         $letter = Request::file('gs_letter');
 
+        if (!empty($data['is_disaster_affected']) && !$letter) {
+            $message = 'Attach your Grama Niladhari letter to ask for disaster-affected priority.';
+            Session::flashInput($data, ['gs_letter' => [$message]]);
+            Session::flash('error', $message);
+            $this->redirect('/reuse/' . $item['id']);
+        }
+
         try {
             $this->service->create($item, $requesterId, $data, $letter);
         } catch (\RuntimeException $e) {
-            // A rejected GS letter — wrong type or too large.
+            // A rejected GS letter - wrong type or too large.
             Session::flashInput($data, ['gs_letter' => [$e->getMessage()]]);
             Session::flash('error', $e->getMessage());
             $this->redirect('/reuse/' . $item['id']);
@@ -90,7 +97,7 @@ class ItemRequestController extends Controller
 
         $recipientId = (int) auth()['id'];
 
-        // Checked here rather than only when drawing the form — the form can be
+        // Checked here rather than only when drawing the form - the form can be
         // replayed, and a second review would inflate the donor's rating.
         if ($reason = $this->service->feedbackBlockedReason($item, $request, $recipientId)) {
             Session::flash('error', $reason);
@@ -109,7 +116,41 @@ class ItemRequestController extends Controller
             $data['comment'] ?? null
         );
 
-        Session::flash('success', 'Thank you — your review is now on the donor’s profile.');
+        Session::flash('success', 'Thank you - your review is now on the donor’s profile.');
+        $this->redirect('/my/activities');
+    }
+
+    /**
+     * The recipient confirms the item reached them.
+     *
+     * The mirror of the donor's handover button. Either side can close the
+     * donation, because whichever of the two is holding the item when it moves
+     * is the one in a position to say so. The service refuses a second close, so
+     * both pressing it is one completion, not two.
+     */
+    public function received(string $requestId): void
+    {
+        $request = $this->requests->find((int) $requestId);
+        if (!$request) {
+            $this->abort(404, 'Request not found.');
+        }
+
+        $item = $this->items->findAny((int) $request['item_id']);
+        if (!$item) {
+            $this->abort(404, 'Listing not found.');
+        }
+
+        $recipientId = (int) auth()['id'];
+
+        if ($reason = $this->service->receiptBlockedReason($item, $request, $recipientId)) {
+            Session::flash('error', $reason);
+            $this->redirect('/my/activities');
+        }
+
+        $this->service->markReceived($item, $request);
+
+        Session::flash('success', 'Thank you - the donation is marked as complete. '
+            . 'You can leave the donor a review below.');
         $this->redirect('/my/activities');
     }
 

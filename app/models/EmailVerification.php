@@ -8,7 +8,7 @@ use Core\Model;
  * Email confirmation tokens.
  *
  * No `deleted_at` and no `updated_at` on the table, so soft delete is off and
- * `Model::update()` must not be used — see the note on [[PasswordReset]]. The
+ * `Model::update()` must not be used - see the note on [[PasswordReset]]. The
  * schema has no `used_at` column either, so a redeemed token is deleted rather
  * than marked.
  */
@@ -29,7 +29,7 @@ class EmailVerification extends Model
         );
     }
 
-    /** Drop every outstanding token for a user — reissue and redeem both do this. */
+    /** Drop every outstanding token for a user - reissue and redeem both do this. */
     public function clearFor(int $userId): void
     {
         Database::run("DELETE FROM email_verifications WHERE user_id = ?", [$userId]);

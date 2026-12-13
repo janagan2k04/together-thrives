@@ -34,9 +34,22 @@ class App
         }
     }
 
+    /**
+     * Status codes PHP has no reason phrase for. http_response_code() silently
+     * turns those into 500 — which is how a CSRF failure, thrown as 419, was
+     * reaching the browser as "500 Internal Server Error" while still rendering
+     * the 419 page. Send the status line ourselves for these.
+     */
+    private const REASONS = [419 => 'Authentication Timeout'];
+
     public static function renderError(int $code, string $message = ''): void
     {
-        http_response_code($code);
+        if (isset(self::REASONS[$code])) {
+            $protocol = $_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1';
+            header("{$protocol} {$code} " . self::REASONS[$code]);
+        } else {
+            http_response_code($code);
+        }
         $file = APP_PATH . "/views/errors/{$code}.php";
         if (!is_file($file)) {
             $file = APP_PATH . '/views/errors/500.php';

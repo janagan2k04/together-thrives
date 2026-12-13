@@ -8,7 +8,7 @@ use Core\Logger;
 /**
  * Streams files out of storage/uploads, which sits outside the web root.
  *
- * These are identity documents — NIC scans, registration certificates, blood
+ * These are identity documents - NIC scans, registration certificates, blood
  * bank licences. They are never public. A file is readable only by the account
  * that uploaded it, or by an administrator reviewing that account.
  */
@@ -19,9 +19,13 @@ class FileController extends Controller
         'webp' => 'image/webp', 'pdf' => 'application/pdf',
     ];
 
-    public function serve(string $path): void
+    /**
+     * A stored path is always two segments - "folder/name.ext" - so the route
+     * carries them as two params. `stream()` re-checks the shape anyway.
+     */
+    public function serve(string $folder, string $name): void
     {
-        $path = urldecode($path);
+        $path = urldecode($folder) . '/' . urldecode($name);
 
         if (!$this->mayRead($path)) {
             $this->abort(403, 'You do not have permission to view this file.');
@@ -34,7 +38,7 @@ class FileController extends Controller
      * Send a stored upload to the browser.
      *
      * Public so a controller that has already established the caller may see
-     * the file — the admin review screen, for one — can reuse it. It performs
+     * the file - the admin review screen, for one - can reuse it. It performs
      * no permission check of its own: the caller must have done that.
      */
     public function stream(string $path): void

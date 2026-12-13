@@ -9,7 +9,7 @@ use Models\Reuse\GsVerification;
 use Services\ItemRequestService;
 
 /**
- * MEMBER 4 — administrator review of Grama Niladhari letters.
+ * MEMBER 4 - administrator review of Grama Niladhari letters.
  *
  * A requester claiming to be disaster-affected uploads a GS letter, which gave
  * their request priority in the donor's queue. Nothing ever checked it, so the
@@ -17,7 +17,7 @@ use Services\ItemRequestService;
  * the screen that decides.
  *
  * It is an admin screen, but it belongs to the reuse module rather than to the
- * week-2 verification queue — that one reviews *accounts*, this reviews evidence
+ * verification queue - that one reviews *accounts*, this reviews evidence
  * attached to a reuse request. It lives under Controllers\Reuse and routes from
  * routes/reuse.php so that no other member's file has to change.
  */
@@ -70,7 +70,7 @@ class GsLetterController extends Controller
 
     /**
      * Both decisions differ only in the status and the message, and both must
-     * refuse a letter that has already been reviewed — deciding twice would
+     * refuse a letter that has already been reviewed - deciding twice would
      * send the applicant a second, contradictory notification.
      */
     private function decide(string $id, string $status, string $message): void

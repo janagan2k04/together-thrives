@@ -7,7 +7,7 @@ use Core\Lang;
 
 /**
  * Switches the interface language and returns the visitor to where they were.
- * Shared page — coordinate with the group before changing.
+ * Shared page - coordinate with the group before changing.
  */
 class LanguageController extends Controller
 {

@@ -10,7 +10,6 @@ require_once APP_PATH . '/views/partials/icons.php';
     <div class="page-head__text">
       <h1>
         <?= e($org['name']) ?>
-        <?php if ($org['sample']): ?><span class="tag-sample">sample</span><?php endif; ?>
       </h1>
       <p><?= e($org['blurb']) ?></p>
     </div>
@@ -18,7 +17,13 @@ require_once APP_PATH . '/views/partials/icons.php';
       <?php if (is_logged_in()): ?>
         <a class="btn btn--outline" href="<?= url('/messages') ?>">Message</a>
       <?php endif; ?>
-      <a class="btn btn--primary" href="<?= url('/cleanup') ?>">See their campaigns</a>
+      <?php /* A Grama Niladhari officer hosts campaigns rather than joining
+               them, so /cleanup is blocked for the role and this button 403'd. */ ?>
+      <?php if (!role_is(ROLE_GN)): ?>
+        <a class="btn btn--primary" href="<?= url('/cleanup') ?>">See their campaigns</a>
+      <?php else: ?>
+        <a class="btn btn--primary" href="<?= url('/org/cleanup') ?>">My campaigns</a>
+      <?php endif; ?>
     </div>
   </div>
 
@@ -40,8 +45,7 @@ require_once APP_PATH . '/views/partials/icons.php';
         <div class="panel__head"><?= icon('calendar') ?><h2>Recent Activity</h2></div>
         <div class="panel__body">
           <div class="empty-state">
-            Campaign history appears here once the cleanup, donation and blood modules
-            are storing their records.
+            This organisation has not run a campaign yet.
           </div>
         </div>
       </section>
