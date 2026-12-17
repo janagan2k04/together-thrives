@@ -8,29 +8,8 @@ use Models\Cleanup\Attendance;
 use Models\Cleanup\CleanupEvent;
 use Models\Cleanup\EventRegistration;
 use Models\Notification;
+use Services\Nic;
 
-/**
- * Volunteer sign-up for a cleanup campaign - the "Join Campaign" frame.
- *
- * A campaign an administrator has not approved cannot be joined - the same 404
- * the public detail page gives, because a 403 would confirm the campaign is
- * there.
- *
- * The row this writes is `event_registrations`, created `pending`. The organiser
- * approves it on the attendance screen; only then can the volunteer be checked
- * in. A volunteer who has left and come back reuses their withdrawn row rather
- * than inserting a second one - see join(). Three things are refused before the
- * write, in this order, because each one needs a different sentence back to the
- * volunteer:
- *
- *   - the campaign has already finished;
- *   - the member is already signed up (the UNIQUE key would otherwise throw);
- *   - the campaign is full.
- *
- * Skills are one free-text line as of 2026-09-05, not a fixed checkbox list:
- * `event_registrations.skills` is a VARCHAR, and no five-item list covers what a
- * volunteer can actually offer.
- */
 class VolunteerController extends Controller
 {
     private CleanupEvent $events;
@@ -42,7 +21,6 @@ class VolunteerController extends Controller
         $this->registrations = new EventRegistration();
     }
 
-    /** The sign-up form. */
     public function form(string $id): void
     {
         $event = $this->joinableOrFail($id);
@@ -58,7 +36,6 @@ class VolunteerController extends Controller
         ]);
     }
 
-    /** Handles the sign-up. */
     public function join(string $id): void
     {
         $event  = $this->joinableOrFail($id);
@@ -85,25 +62,22 @@ class VolunteerController extends Controller
             'skills'                  => 'max:255',
         ]);
 
+        if ($problem = Nic::problem($data['nic'])) {
+            Session::flashInput(Request::all(), ['nic' => [$problem]]);
+            Session::flash('error', 'Please correct the highlighted fields.');
+            $this->back();
+        }
+
         $skills = trim((string) ($data['skills'] ?? ''));
 
         $row = [
             'emergency_contact_name'  => $data['emergency_contact_name'],
             'emergency_contact_phone' => $data['emergency_contact_phone'],
             'skills'                  => $skills !== '' ? $skills : null,
+            'attend_dates'            => $this->attendDatesOrBounce($event),
             'status'                  => 'pending',
         ];
 
-        /*
-         * Signing up again after leaving REUSES the old row.
-         *
-         * `uq_event_user (event_id, user_id)` is a UNIQUE key and leaving sets
-         * `cancelled` rather than deleting, so a second INSERT for the same pair
-         * throws a duplicate-key error - which is what a member got the moment
-         * Leave gave them a Join button back. The withdrawn row is brought back
-         * to `pending` with whatever they typed this time, and the organiser
-         * approves it as they would any other.
-         */
         $existing = $this->registrations->forUserAndEvent($userId, (int) $event['id']);
 
         if ($existing) {
@@ -122,18 +96,6 @@ class VolunteerController extends Controller
         $this->redirect('/cleanup/' . $id);
     }
 
-    /**
-     * Withdraw a sign-up - "Leave campaign" on the campaign page.
-     *
-     * The row is moved to `cancelled` rather than deleted: `uq_event_user` means
-     * a deleted row would let the same member sign up again and again, and every
-     * count in the module already reads `status <> 'cancelled'`, so the place is
-     * handed straight back to the campaign.
-     *
-     * A volunteer who has already been checked in is refused. They turned up;
-     * the attendance record and the certificate that reads it are the
-     * organiser's to change, not theirs.
-     */
     public function leave(string $id): void
     {
         $event  = $this->events->findDetail((int) $id);
@@ -156,34 +118,39 @@ class VolunteerController extends Controller
         }
 
         $this->registrations->update((int) $registration['id'], ['status' => 'cancelled']);
+        (new \Services\MessagingService())->leaveGroup('cleanup', (int) $event['id'], (int) auth()['id']);
 
         $this->notifyOrganiserOfLeaving($event);
 
         Session::flash('success', 'You have left this campaign. Your place has been given back, '
             . 'and you can sign up again while there is still room.');
 
-        /*
-         * Leave is offered on two screens, so the form says which one it was
-         * pressed on and the volunteer lands back there.
-         *
-         * A posted field rather than $this->back(): back() reads HTTP_REFERER,
-         * which the browser may not send at all - a referrer policy, a privacy
-         * extension or an HTTPS page linking to HTTP all drop it - and then the
-         * fallback is the landing page, which is nowhere near either screen.
-         * The value is matched against a fixed list, never redirected to.
-         */
         $this->redirect(Request::post('from') === 'activities'
             ? '/my/activities'
             : '/cleanup/' . $id);
     }
 
-    /**
-     * Tell the organiser somebody signed up.
-     *
-     * `findDetail()` already carries the organisation's account id, so this
-     * needs no extra query. A failure here must not lose the registration, which
-     * is why it is not part of the same transaction.
-     */
+    private function attendDatesOrBounce(array $event): ?string
+    {
+        if (!CleanupEvent::isMultiDay($event)) {
+            return null;
+        }
+
+        $posted = Request::post('attend_dates');
+        $posted = is_array($posted) ? array_map('strval', $posted) : [];
+        $valid  = array_intersect(CleanupEvent::dates($event), $posted);
+
+        if (!$valid) {
+            Session::flashInput(Request::all(), [
+                'attend_dates' => ['Choose at least one day you can come.'],
+            ]);
+            Session::flash('error', 'Please correct the highlighted fields.');
+            $this->back();
+        }
+
+        return EventRegistration::packDates($valid);
+    }
+
     private function notifyOrganiser(array $event): void
     {
         if (empty($event['organiser_user_id'])) {
@@ -200,7 +167,6 @@ class VolunteerController extends Controller
         ]);
     }
 
-    /** And tell them when somebody withdraws - the list they plan around changed. */
     private function notifyOrganiserOfLeaving(array $event): void
     {
         if (empty($event['organiser_user_id'])) {
@@ -217,7 +183,6 @@ class VolunteerController extends Controller
         ]);
     }
 
-    /** A campaign has to be approved and still upcoming to be joinable. */
     private function joinableOrFail(string $id): array
     {
         $event = $this->events->findDetail((int) $id);
