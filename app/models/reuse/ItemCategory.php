@@ -4,27 +4,17 @@ namespace Models\Reuse;
 use Core\Database;
 use Core\Model;
 
-/**
- * Lookup table - 11 rows, seeded. Like `cities` it has neither `deleted_at`
- * nor `created_at`, so soft delete is off and every read must pass an explicit
- * $orderBy; the inherited default of `created_at DESC` is a SQL error here.
- */
 class ItemCategory extends Model
 {
     protected string $table = 'item_categories';
     protected array  $fillable = ['name'];
     protected bool   $softDelete = false;
 
-    /** Alphabetical, for <select> lists. */
     public function listAll(): array
     {
         return $this->all([], 'name ASC');
     }
 
-    /**
-     * Categories with a count of the listings a browser can actually see,
-     * for the "Furniture (42)" filter panel in the design.
-     */
     public function listWithCounts(): array
     {
         return Database::all(
