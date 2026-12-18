@@ -1,25 +1,9 @@
 <?php
-/**
- * The donor's request queue for one listing. No Figma frame exists for this
- * screen - the design covers the requester's side - so it follows the table
- * pattern used elsewhere in the project.
- *
- * Message opens the thread at /reuse/requests/{id}/messages, which the
- * requester reaches from their own side. Neither party is shown the other's
- * phone number, so before that thread existed a pickup could only be arranged
- * through the one line typed into the request form.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $states   = \Models\Reuse\ItemRequest::STATUSES;
 $statuses = \Models\Reuse\ReuseItem::STATUSES;
 
-/*
- * An administrator can open this queue - ownedOrFail() allows it - but is not a
- * party to the conversation and gets 403 on the thread. Drawing the button for
- * them would be a link to a 403.
- */
-$mayMessage = (int) $item['donor_id'] === (int) auth()['id'];
 $selected = null;
 foreach ($requests as $r) {
     if ($r['status'] === 'selected') { $selected = $r; break; }
@@ -60,11 +44,9 @@ foreach ($requests as $r) {
         their fair-distribution cooldown.
       </p>
       <div class="form-actions">
-        <?php if ($mayMessage): ?>
-          <a class="btn btn--outline" href="<?= url('/reuse/requests/' . $selected['id'] . '/messages') ?>">
-            Message <?= e($selected['requester_name']) ?>
-          </a>
-        <?php endif; ?>
+        <a class="btn btn--outline" href="<?= url('/reuse/requests/' . $selected['id'] . '/messages') ?>">
+          Message <?= e($selected['requester_name']) ?>
+        </a>
         <form method="post" action="<?= url('/my/reuse/requests/' . $selected['id'] . '/handover') ?>" class="inline">
           <?= csrf_field() ?>
           <button class="btn btn--primary" data-confirm="Confirm that <?= e($selected['requester_name']) ?> has received this item?">
@@ -116,10 +98,8 @@ foreach ($requests as $r) {
             </td>
             <td>
               <div class="row-actions">
-                <?php if ($mayMessage): ?>
-                  <a class="btn btn--outline btn--sm"
-                     href="<?= url('/reuse/requests/' . $r['id'] . '/messages') ?>">Message</a>
-                <?php endif; ?>
+                <a class="btn btn--outline btn--sm"
+                   href="<?= url('/reuse/requests/' . $r['id'] . '/messages') ?>">Message</a>
 
                 <?php if ($r['status'] === 'pending' && !$selected && $item['status'] === ITEM_AVAILABLE): ?>
                   <form method="post" action="<?= url('/my/reuse/requests/' . $r['id'] . '/select') ?>" class="inline">
