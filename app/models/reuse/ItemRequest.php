@@ -4,13 +4,6 @@ namespace Models\Reuse;
 use Core\Database;
 use Core\Model;
 
-/**
- * Someone asking a donor for a listed item.
- *
- * `item_requests` has a UNIQUE key on (item_id, requester_id): one person may
- * ask for one item once. A withdrawn request still occupies that slot, which is
- * deliberate - it stops a requester from re-submitting to jump the queue.
- */
 class ItemRequest extends Model
 {
     protected string $table = 'item_requests';
@@ -19,7 +12,6 @@ class ItemRequest extends Model
         'gs_verification_id', 'financial_statement_path', 'status',
     ];
 
-    /** Values allowed by the status ENUM in schema.sql. */
     public const STATUSES = [
         'pending'   => 'Pending',
         'selected'  => 'Selected',
@@ -27,7 +19,6 @@ class ItemRequest extends Model
         'withdrawn' => 'Withdrawn',
     ];
 
-    /** This person's request for this item, whatever state it is in. */
     public function forRequester(int $itemId, int $requesterId): ?array
     {
         return Database::one(
@@ -38,11 +29,6 @@ class ItemRequest extends Model
         );
     }
 
-    /**
-     * The queue the donor reviews. Disaster-affected requests come first - the
-     * fair-distribution rule the design states on the donate form.
-     *
-     */
     public function forItem(int $itemId): array
     {
         return Database::all(
@@ -61,13 +47,6 @@ class ItemRequest extends Model
         );
     }
 
-    /**
-     * Everything this member has asked for, for their own activity list.
-     *
-     * The LEFT JOIN on `reuse_feedback` is what lets the screen tell "you have
-     * been given this, rate it" apart from "you have already rated it" without
-     * a second query per row.
-     */
     public function forRequesterList(int $requesterId): array
     {
         return Database::all(
@@ -96,7 +75,6 @@ class ItemRequest extends Model
         );
     }
 
-    /** How many of this member's requests are still waiting on a donor. */
     public function pendingCountFor(int $requesterId): int
     {
         return (int) Database::value(

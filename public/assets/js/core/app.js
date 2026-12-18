@@ -202,6 +202,34 @@ document.addEventListener('click', (e) => {
     + '; path=/; max-age=31536000; SameSite=Lax';
 });
 
+function fillDsDivisions(select) {
+  const district = document.getElementById(select.dataset.dsFor);
+  if (!district) return;
+  const map = JSON.parse(select.dataset.dsMap || '{}');
+  const names = map[district.value] || [];
+  const keep = select.dataset.dsSelected || select.value;
+  const placeholder = select.options[0];
+  select.innerHTML = '';
+  select.appendChild(placeholder);
+  placeholder.textContent = names.length ? 'Select DS division' : 'Select a district first';
+  names.forEach((name) => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    if (name === keep) opt.selected = true;
+    select.appendChild(opt);
+  });
+  if (!names.includes(keep)) placeholder.selected = true;
+  select.disabled = names.length === 0;
+  select.dataset.dsSelected = '';
+}
+
+document.querySelectorAll('[data-ds-map]').forEach((select) => {
+  fillDsDivisions(select);
+  const district = document.getElementById(select.dataset.dsFor);
+  if (district) district.addEventListener('change', () => fillDsDivisions(select));
+});
+
 document.querySelectorAll('[data-scroll-end]').forEach((log) => { log.scrollTop = log.scrollHeight; });
 
 setTimeout(() => document.querySelectorAll('.alert--success').forEach(a => a.remove()), 6000);
