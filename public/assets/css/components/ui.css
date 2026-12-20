@@ -1,13 +1,5 @@
-/* ---------- icons ----------
-   Every icon() call emits <svg class="icon" viewBox="0 0 24 24"> with no width
-   or height attribute, and base/reset.css gives svg `display:block`. Without a
-   size somewhere the icon stretches to the width of whatever contains it - that
-   is how the map pin on a reuse listing came out the full width of the column.
-   Every deliberate size in pages/*.css is written `.parent .icon`, two
-   selectors, so it still wins over this one-selector default. */
 .icon { width: 16px; height: 16px; flex: none; }
 
-/* ---------- buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 10px 18px; border: 1px solid transparent; border-radius: var(--r-md);
@@ -25,14 +17,12 @@
 .btn--block   { width: 100%; }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 
-/* ---------- cards ---------- */
 .card {
   background: var(--surface); border: 1px solid var(--line);
   border-radius: var(--r-lg); padding: var(--s-5);
 }
 .card__title { font-size: var(--fs-lg); font-weight: 700; margin-bottom: var(--s-3); }
 
-/* ---------- forms ---------- */
 .field { margin-bottom: var(--s-4); }
 .field__label {
   display: block; margin-bottom: 6px;
@@ -44,12 +34,11 @@
   border: 1px solid var(--field-border); border-radius: var(--r-md);
   background: var(--field-bg); color: var(--ink);
 }
-/* No focus ring: the group asked for the highlight off on every field, on every
-   page. Only the background lifts to white so the field still reads as live. */
 .field__input:focus, .field__select:focus, .field__textarea:focus {
   outline: none; background: var(--surface);
 }
 .field__textarea { min-height: 120px; resize: vertical; }
+.control .field__input { padding-right: 44px; }
 .field__error { display: block; margin-top: 5px; font-size: var(--fs-xs); color: var(--red); }
 .field--invalid .field__input,
 .field--invalid .field__select,
@@ -58,7 +47,6 @@
 .field-row { display: flex; gap: var(--s-3); }
 .field-row > * { flex: 1; }
 
-/* ---------- badges ---------- */
 .badge {
   display: inline-flex; align-items: center;
   padding: 4px 10px; border-radius: var(--r-pill);
@@ -69,20 +57,11 @@
 .badge--danger   { background: var(--status-danger-bg);  color: var(--status-danger-fg); }
 .badge--neutral  { background: var(--surface-3);         color: var(--muted); }
 
-/*
- * Colour-word aliases. Four models name their badge tones by colour
- * (`green`, `amber`, `blue`, `red`) rather than by meaning, because the same
- * colour carries different meanings per module - `open` is green on a donation
- * request and `available` is green on a reuse listing. Views print
- * `badge--<tone>` straight from those maps, so every value one can hold needs a
- * rule here or the badge renders unstyled.
- */
 .badge--green  { background: var(--status-success-bg); color: var(--status-success-fg); }
 .badge--amber  { background: var(--status-pending-bg); color: var(--status-pending-fg); }
 .badge--red    { background: var(--status-danger-bg);  color: var(--status-danger-fg); }
 .badge--blue   { background: var(--blue-tint);         color: var(--blue); }
 
-/* ---------- alerts ---------- */
 .flash-stack { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); }
 .alert {
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
@@ -93,7 +72,6 @@
 .alert--info    { background: var(--blue-tint);  color: var(--blue); }
 .alert__close   { border: 0; background: none; cursor: pointer; font-size: 18px; line-height: 1; }
 
-/* ---------- tables ---------- */
 .table { width: 100%; border-collapse: collapse; }
 .table th {
   text-align: left; padding: 10px 12px;
@@ -103,7 +81,6 @@
 .table td { padding: 12px; border-bottom: 1px solid #eef0f3; font-size: var(--fs-sm); }
 .table tr:last-child td { border-bottom: 0; }
 
-/* ---------- misc ---------- */
 .page-header { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-4); }
 .page-header h1 { font-size: var(--fs-xl); }
 .page-header__spacer { flex: 1; }
@@ -129,10 +106,6 @@
   border-top: 1px solid #374151; font-size: var(--fs-xs);
 }
 
-/* ---------- chosen-file receipt ----------
-   Written by core/app.js after any <input type="file">. Every upload field gets
-   one, so a PDF is acknowledged the same way a photo is - before this only the
-   registration document partial said anything back. */
 .file-chosen {
   list-style: none; margin-top: var(--s-3); display: grid; gap: 6px;
 }
@@ -148,3 +121,8 @@
   width: 18px; height: 18px; border-radius: var(--r-pill);
   background: var(--green); color: #fff; font-size: 11px; line-height: 1;
 }
+
+.reveal-contact { display: inline-flex; align-items: center; }
+.reveal-contact__btn { padding: 4px 10px; font-size: var(--fs-xs); gap: 6px; }
+.reveal-contact__btn .icon { width: 14px; height: 14px; }
+.reveal-contact__value { font-weight: 600; color: inherit; }

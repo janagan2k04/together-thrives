@@ -1,17 +1,30 @@
-// Shared front-end helpers. Module JS goes in assets/js/modules/.
 document.addEventListener('click', (e) => {
-  // dismiss flash alerts
   if (e.target.matches('[data-dismiss]')) {
     e.target.closest('.alert')?.remove();
   }
 
-  // confirm before destructive actions:  <button data-confirm="Delete this?">
   const trigger = e.target.closest('[data-confirm]');
   if (trigger && !confirm(trigger.dataset.confirm)) {
     e.preventDefault();
   }
 
-  // show/hide a password:  <button data-toggle-password> next to the input
+  const reload = e.target.closest('[data-keep-draft]');
+  if (reload) {
+    const typed = [...document.querySelectorAll('[data-draft]')].some((f) => f.value.trim() !== '');
+    if (typed && !confirm('Discard your unsent message?')) {
+      e.preventDefault();
+    }
+  }
+
+  const reveal = e.target.closest('[data-reveal-contact]');
+  if (reveal) {
+    const value = reveal.parentElement.querySelector('.reveal-contact__value');
+    if (value) {
+      value.hidden = false;
+      reveal.remove();
+    }
+  }
+
   const eye = e.target.closest('[data-toggle-password]');
   if (eye) {
     const input = eye.parentElement.querySelector('input');
@@ -22,9 +35,6 @@ document.addEventListener('click', (e) => {
     }
   }
 
-  // fill the sign-in form from a demo account:  <button data-demo-fill
-  // data-demo-email="…" data-demo-password="…">.  The button lives in the brand
-  // aside, outside the form, so reach the fields by id rather than by closest().
   const demo = e.target.closest('[data-demo-fill]');
   if (demo) {
     const email = document.getElementById('email');
@@ -32,24 +42,12 @@ document.addEventListener('click', (e) => {
     if (email && password) {
       email.value = demo.dataset.demoEmail;
       password.value = demo.dataset.demoPassword;
-      // the browser autofill highlight sticks unless the field reports a change
       [email, password].forEach((f) => f.dispatchEvent(new Event('input', { bubbles: true })));
       email.form?.querySelector('button[type="submit"]')?.focus();
     }
   }
 });
 
-// Acknowledge every chosen file, on every form.
-//
-// This used to key off [data-file-input] inside a .dropzone, which only the
-// registration document partial has - so picking a photo on the reuse form, a
-// PDF on a request, or a screenshot on Report a Problem looked like nothing had
-// happened. It now runs for any <input type="file">, names every file picked
-// (not just the first) and prints its size, so a PDF is acknowledged the same
-// way a picture is.
-//
-// The receipt is inserted after the input's own label wrapper where there is
-// one, so it lands under the dropzone rather than inside it.
 const fileSize = (bytes) => {
   if (bytes < 1024) return bytes + ' B';
   if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
@@ -62,16 +60,17 @@ document.addEventListener('change', (e) => {
 
   const files = Array.from(input.files || []);
 
-  // The old markup names its own target; keep honouring it.
+  if (input.hasAttribute('data-auto-submit')) {
+    if (files.length) input.form?.submit();
+    return;
+  }
+
   const named = input.closest('.dropzone')?.querySelector('[data-file-name]');
   if (named) {
     named.textContent = files.map((f) => f.name).join(', ');
     named.hidden = files.length === 0;
   }
 
-  // A file input is usually wrapped in the label that draws the dropzone. Put
-  // the receipt after that wrapper, not inside it, or clicking it reopens the
-  // picker.
   const anchor = input.closest('label') || input;
   let receipt = anchor.nextElementSibling;
   if (!receipt || !receipt.classList.contains('file-chosen')) {
@@ -90,15 +89,6 @@ document.addEventListener('change', (e) => {
   });
 });
 
-// switch a form between two mutually exclusive halves without reloading:
-//   <input type="radio" name="request_type" value="items" data-type-switch>
-//   <div data-type-panel="items"> … </div>
-//
-// The donation create form uses it for Relief Items and Monetary Funds. Those
-// were two links carrying ?type=, so changing your mind reloaded the page and
-// threw away everything already typed above the switch. Both halves are in the
-// page now and only the chosen one is shown; the server still reads the radio,
-// so a browser with no JavaScript submits exactly what it displays.
 document.addEventListener('change', (e) => {
   const chosen = e.target.closest('[data-type-switch]');
   if (!chosen) return;
@@ -121,7 +111,72 @@ document.addEventListener('change', (e) => {
   });
 });
 
-// live character count for textareas:  <textarea data-count-for="descCount">
+function syncAddRow(button) {
+  const body = button.previousElementSibling?.tBodies?.[0];
+  if (!body) return null;
+  button.disabled = body.rows.length >= Number(button.dataset.max || Infinity);
+  return body;
+}
+
+document.addEventListener('click', (e) => {
+  const button = e.target.closest('[data-add-row]');
+  if (!button) return;
+  const body = syncAddRow(button);
+  const last = body?.rows[body.rows.length - 1];
+  if (!last || button.disabled) return;
+
+  const row = last.cloneNode(true);
+  row.querySelectorAll('input').forEach((input) => { input.value = ''; });
+  body.append(row);
+  row.querySelector('input')?.focus();
+  syncAddRow(button);
+});
+
+document.querySelectorAll('[data-add-row]').forEach(syncAddRow);
+
+function checkDateRange(end) {
+  const start = document.getElementById(end.dataset.dateAfter);
+  if (!start) return;
+
+  end.min = start.value || '';
+  end.setCustomValidity(
+    start.value && end.value && end.value < start.value
+      ? 'The end date cannot be before the start date.'
+      : ''
+  );
+}
+
+document.addEventListener('input', (e) => {
+  const field = e.target;
+  if (!(field instanceof HTMLInputElement)) return;
+
+  if (field.dataset.dateAfter) checkDateRange(field);
+  document.querySelectorAll(`[data-date-after="${field.id}"]`).forEach(checkDateRange);
+});
+
+document.querySelectorAll('[data-date-after]').forEach(checkDateRange);
+
+function checkTimeRange(end) {
+  const start = document.getElementById(end.dataset.timeAfter);
+  if (!start) return;
+
+  end.setCustomValidity(
+    start.value && end.value && end.value <= start.value
+      ? 'The end time must be after the start time.'
+      : ''
+  );
+}
+
+document.addEventListener('input', (e) => {
+  const field = e.target;
+  if (!(field instanceof HTMLInputElement)) return;
+
+  if (field.dataset.timeAfter) checkTimeRange(field);
+  document.querySelectorAll(`[data-time-after="${field.id}"]`).forEach(checkTimeRange);
+});
+
+document.querySelectorAll('[data-time-after]').forEach(checkTimeRange);
+
 document.addEventListener('input', (e) => {
   const area = e.target.closest('[data-count-for]');
   if (!area) return;
@@ -130,11 +185,51 @@ document.addEventListener('input', (e) => {
   if (out) out.textContent = `${area.value.length}/${area.maxLength}`;
 });
 
-// admin sidebar collapse
 document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-sidebar-toggle]')) return;
-  document.querySelector('.app-shell')?.classList.toggle('is-collapsed');
+  const collapsed = document.body.classList.toggle('is-nav-collapsed');
+  const key = document.body.dataset.navKey || 'tt_nav';
+  document.cookie = key + '=' + (collapsed ? 'collapsed' : 'open')
+    + '; path=/; max-age=31536000; SameSite=Lax';
 });
 
-// auto-hide flash messages
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-theme-toggle]')) return;
+  const root = document.documentElement;
+  const dark = root.getAttribute('data-theme') !== 'dark';
+  if (dark) root.setAttribute('data-theme', 'dark'); else root.removeAttribute('data-theme');
+  document.cookie = 'tt_theme=' + (dark ? 'dark' : 'light')
+    + '; path=/; max-age=31536000; SameSite=Lax';
+});
+
+function fillDsDivisions(select) {
+  const district = document.getElementById(select.dataset.dsFor);
+  if (!district) return;
+  const map = JSON.parse(select.dataset.dsMap || '{}');
+  const names = map[district.value] || [];
+  const keep = select.dataset.dsSelected || select.value;
+  const placeholder = select.options[0];
+  select.innerHTML = '';
+  select.appendChild(placeholder);
+  placeholder.textContent = names.length ? 'Select DS division' : 'Select a district first';
+  names.forEach((name) => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    if (name === keep) opt.selected = true;
+    select.appendChild(opt);
+  });
+  if (!names.includes(keep)) placeholder.selected = true;
+  select.disabled = names.length === 0;
+  select.dataset.dsSelected = '';
+}
+
+document.querySelectorAll('[data-ds-map]').forEach((select) => {
+  fillDsDivisions(select);
+  const district = document.getElementById(select.dataset.dsFor);
+  if (district) district.addEventListener('change', () => fillDsDivisions(select));
+});
+
+document.querySelectorAll('[data-scroll-end]').forEach((log) => { log.scrollTop = log.scrollHeight; });
+
 setTimeout(() => document.querySelectorAll('.alert--success').forEach(a => a.remove()), 6000);

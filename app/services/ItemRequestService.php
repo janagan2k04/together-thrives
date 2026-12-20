@@ -3,7 +3,6 @@ namespace Services;
 
 use Core\Database;
 use Core\FileUploader;
-use Core\Logger;
 use Models\Notification;
 use Models\Reuse\DistributionCooldown;
 use Models\Reuse\GsVerification;
@@ -11,22 +10,8 @@ use Models\Reuse\ItemRequest;
 use Models\Reuse\ReuseFeedback;
 use Models\Reuse\ReuseItem;
 
-/**
- * The rules around asking a donor for an item.
- *
- * Three of them are stated on the screens themselves and enforced here rather
- * than in the controller: one request per person per item, a cooldown on the
- * category after you receive something, and priority for verified
- * disaster-affected requests.
- *
- * Every refusal returns a message instead of throwing, because all of them are
- * ordinary outcomes a requester should see explained, not 500s.
- */
 class ItemRequestService
 {
-    /** How long an approved GS letter stays valid for. */
-    public const LETTER_VALID_MONTHS = 6;
-
     private ReuseItem            $items;
     private ItemRequest          $requests;
     private GsVerification       $gsLetters;
@@ -44,10 +29,6 @@ class ItemRequestService
         $this->feedback      = new ReuseFeedback();
     }
 
-    /**
-     * Why this member may not ask for this item, or null when they may.
-     * Called before showing the form and again before writing it.
-     */
     public function blockedReason(array $item, int $requesterId): ?string
     {
         if ((int) $item['donor_id'] === $requesterId) {
@@ -66,15 +47,10 @@ class ItemRequestService
         return null;
     }
 
-    /**
-     * @param array|null $gsLetter entry from $_FILES, when claiming priority
-     * @return int the new request id
-     */
     public function create(array $item, int $requesterId, array $data, ?array $gsLetter): int
     {
         $disasterAffected = !empty($data['is_disaster_affected']);
 
-        // Stored before the transaction - a moved file cannot be rolled back.
         $letterPath = ($disasterAffected && $gsLetter)
             ? FileUploader::store($gsLetter, 'gs-letters', ['pdf', 'jpg', 'png'], 5)
             : null;
@@ -107,7 +83,7 @@ class ItemRequestService
                     'link'     => '/my/reuse/' . $item['id'] . '/requests',
                 ]);
 
-                Logger::audit("Request {$requestId} raised by user {$requesterId} for item {$item['id']}");
+                Audit::record("Request {$requestId} raised by user {$requesterId} for item {$item['id']}");
                 return $requestId;
             });
         } catch (\Throwable $e) {
@@ -116,10 +92,6 @@ class ItemRequestService
         }
     }
 
-    /**
-     * The donor picks a recipient: that request is selected, the rest are
-     * turned down, and the item is held so nobody else asks for it.
-     */
     public function select(array $item, array $request): void
     {
         Database::transaction(function () use ($item, $request) {
@@ -142,15 +114,14 @@ class ItemRequestService
             $this->notify(
                 (int) $request['requester_id'],
                 'Your request was accepted',
-                'The donor has selected you for “' . $item['title'] . '”. Arrange pickup with them.',
+                'The donor has selected you for “' . $item['title'] . '”. Arrange pickup with the donor.',
                 '/reuse/' . $item['id']
             );
         });
 
-        Logger::audit("Request {$request['id']} selected for item {$item['id']}");
+        Audit::record("Request {$request['id']} selected for item {$item['id']}");
     }
 
-    /** Turn one request down without choosing anybody else yet. */
     public function reject(array $item, array $request): void
     {
         Database::transaction(function () use ($item, $request) {
@@ -164,14 +135,6 @@ class ItemRequestService
         });
     }
 
-    /**
-     * The donor confirms the item changed hands.
-     *
-     * Either side can close a donation - see markReceived() - because only one
-     * of the two is standing in front of the item when it moves, and which one
-     * that is varies. Whoever confirms first completes it; the second finds the
-     * button gone.
-     */
     public function markDonated(array $item, array $request): void
     {
         $this->complete($item, $request);
@@ -184,16 +147,9 @@ class ItemRequestService
             '/reuse/' . $item['id']
         );
 
-        Logger::audit("Item {$item['id']} handed over to user {$request['requester_id']}");
+        Audit::record("Item {$item['id']} handed over to user {$request['requester_id']}");
     }
 
-    /**
-     * The recipient confirms the item reached them.
-     *
-     * The same close as markDonated(), notifying the other party. The cooldown
-     * still starts against the recipient, which is why this cannot simply be the
-     * donor's button relabelled - the two differ only in who is told.
-     */
     public function markReceived(array $item, array $request): void
     {
         $this->complete($item, $request);
@@ -205,13 +161,9 @@ class ItemRequestService
             '/my/reuse/' . $item['id'] . '/requests'
         );
 
-        Logger::audit("Item {$item['id']} confirmed received by user {$request['requester_id']}");
+        Audit::record("Item {$item['id']} confirmed received by user {$request['requester_id']}");
     }
 
-    /**
-     * The item has changed hands. This is where the cooldown starts, so a
-     * recipient cannot immediately queue for the same category again.
-     */
     private function complete(array $item, array $request): void
     {
         Database::transaction(function () use ($item, $request) {
@@ -220,11 +172,6 @@ class ItemRequestService
         });
     }
 
-    /**
-     * Why this member may not confirm they received this item, or null when
-     * they may. Checked before drawing the button and again before the write -
-     * the form can be replayed, and the donor may have closed it first.
-     */
     public function receiptBlockedReason(array $item, array $request, int $recipientId): ?string
     {
         if ((int) $request['requester_id'] !== $recipientId) {
@@ -242,13 +189,6 @@ class ItemRequestService
         return null;
     }
 
-    /**
-     * Why this member may not rate this donation, or null when they may.
-     *
-     * A review is the last step of the request lifecycle, so the rules live
-     * next to the rest of it: only the person who was actually given the item
-     * may rate it, only after the donor confirmed the handover, and only once.
-     */
     public function feedbackBlockedReason(array $item, array $request, int $recipientId): ?string
     {
         if ((int) $request['requester_id'] !== $recipientId) {
@@ -266,11 +206,6 @@ class ItemRequestService
         return null;
     }
 
-    /**
-     * The recipient rates the donor. Written once and never edited -
-     * `reuse_feedback` has no `updated_at`, so Model::update() would fail on it
-     * anyway, and a review that can be rewritten later is worth less.
-     */
     public function leaveFeedback(array $item, int $recipientId, int $rating, ?string $comment): void
     {
         Database::transaction(function () use ($item, $recipientId, $rating, $comment) {
@@ -290,52 +225,9 @@ class ItemRequestService
             );
         });
 
-        Logger::audit("Feedback {$rating}/5 left by user {$recipientId} on item {$item['id']}");
+        Audit::record("Feedback {$rating}/5 left by user {$recipientId} on item {$item['id']}");
     }
 
-    /**
-     * An administrator decides on a Grama Niladhari letter.
-     *
-     * Until something called this, a letter was stored `pending` and never read
-     * again, so "verified disaster-affected" on a donor's queue meant no more
-     * than "claimed, and attached a file". This is what makes the badge true.
-     *
-     * An approval carries an expiry: being disaster-affected is a circumstance,
-     * not a permanent status, and a letter that never lapses would let one
-     * household hold priority for ever.
-     */
-    public function decideLetter(array $letter, string $status, int $reviewerId): void
-    {
-        $validUntil = $status === MOD_APPROVED
-            ? date('Y-m-d', strtotime('+' . self::LETTER_VALID_MONTHS . ' months'))
-            : null;
-
-        Database::transaction(function () use ($letter, $status, $reviewerId, $validUntil) {
-            $this->gsLetters->decide((int) $letter['id'], $status, $reviewerId, $validUntil);
-
-            [$title, $body] = $status === MOD_APPROVED
-                ? [
-                    'Your GS letter was verified',
-                    'Donors will now see your disaster-affected status as verified, '
-                    . 'until ' . format_date($validUntil) . '.',
-                ]
-                : [
-                    'Your GS letter was not accepted',
-                    'The letter you uploaded could not be verified. You can attach a '
-                    . 'new one to your next request.',
-                ];
-
-            $this->notify((int) $letter['user_id'], $title, $body, '/my/activities', 'verification');
-        });
-
-        Logger::audit("GS letter {$letter['id']} {$status} by admin {$reviewerId}");
-    }
-
-    /**
-     * Safe through the model: `item_requests` does have an `updated_at`, so
-     * the timestamp Model::update() appends has somewhere to go - unlike the
-     * other child tables in this module.
-     */
     private function setStatus(int $requestId, string $status): void
     {
         $this->requests->update($requestId, ['status' => $status]);

@@ -43,10 +43,6 @@ $pendingGs        = $users->pendingCountFor(ROLE_GN);
 // Posts, across all five module tables at once.
 $pendingPosts = (new Services\ContentVerificationService())->pendingCount();
 
-// GS letters attached to reuse requests - Member 4's review queue. Not the same
-// thing as the GS screen above: this checks letters an officer has ISSUED.
-$letters = (new Models\Reuse\GsVerification())->pendingCount();
-
 $sections = [
     ['', [
         ['/admin/dashboard', 'Dashboard', 'grid', null],
@@ -60,7 +56,6 @@ $sections = [
         // Posts, all five kinds, one queue. It sits here rather than under
         // accounts because what it decides is content - see the note above.
         ['/admin/verification',    'Verification Requests',   'file-check', $pendingPosts],
-        ['/admin/reuse/letters',   'GS Letter Review',        'file-text',  $letters],
         // /gn/disasters is role:grama_niladhari,admin since 2026-09-13 - an
         // administrator files a disaster report and reads every officer's.
         ['/gn/disasters',          'Disaster Reports',        'alert-triangle', null],
