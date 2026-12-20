@@ -4,12 +4,6 @@ namespace Models\Reuse;
 use Core\Database;
 use Core\Model;
 
-/**
- * A reusable item a member is giving away.
- *
- * Note the column is `item_condition`, not `condition` - CONDITION is a
- * reserved word in MySQL 8, which is why schema.sql spells it that way.
- */
 class ReuseItem extends Model
 {
     protected string $table = 'reuse_items';
@@ -18,7 +12,6 @@ class ReuseItem extends Model
         'quantity', 'city_id', 'pickup_note', 'status',
     ];
 
-    /** Values allowed by the item_condition ENUM in schema.sql. */
     public const CONDITIONS = [
         'new'    => 'New',
         'good'   => 'Good',
@@ -26,7 +19,6 @@ class ReuseItem extends Model
         'usable' => 'Usable',
     ];
 
-    /** Labels for the status ENUM, as the cards in the design show them. */
     public const STATUSES = [
         ITEM_PENDING   => 'Awaiting Approval',
         ITEM_AVAILABLE => 'Available',
@@ -36,26 +28,10 @@ class ReuseItem extends Model
         ITEM_REJECTED  => 'Rejected',
     ];
 
-    /**
-     * The only statuses a listing may be shown to the public in.
-     *
-     * `reserved` is here because the browse grid draws a Reserved badge on a
-     * listing that has found a recipient but not yet changed hands - hiding it
-     * would make the item look withdrawn. `pending`, `rejected` and `removed`
-     * are never public: the first two have not been approved, the third was
-     * taken down.
-     */
     public const PUBLIC_STATUSES = [ITEM_AVAILABLE, ITEM_RESERVED, ITEM_DONATED];
 
-    /** What an administrator sees in the content queue, per tab. */
     public const QUEUE_STATUSES = [ITEM_PENDING, ITEM_AVAILABLE, ITEM_REJECTED];
 
-    /**
-     * Public browse list. Withdrawn listings never appear, whoever is asking.
-     *
-     * "Nearest to me" is in the Figma sort menu but not offered here - the
-     * schema stores a city, not coordinates, so there is nothing to sort by.
-     */
     public function browse(array $filters = [], int $limit = PER_PAGE, int $offset = 0): array
     {
         [$where, $params] = $this->browseWhere($filters);
@@ -80,7 +56,6 @@ class ReuseItem extends Model
         return Database::all($sql, $params);
     }
 
-    /** Total rows the same filters match, for paging. */
     public function browseCount(array $filters = []): int
     {
         [$where, $params] = $this->browseWhere($filters);
@@ -96,13 +71,6 @@ class ReuseItem extends Model
         );
     }
 
-    /**
-     * One listing with everything the detail page prints.
-     *
-     * Withdrawing soft deletes the row, so the detail page has to be able to
-     * load a deleted one - it is still the donor's own listing, and only the
-     * caller knows whether the viewer is that donor. Pass true and check.
-     */
     public function findDetail(int $id, bool $includeWithdrawn = false): ?array
     {
         $deletedClause = $includeWithdrawn ? '' : ' AND i.deleted_at IS NULL';
@@ -127,19 +95,24 @@ class ReuseItem extends Model
         );
     }
 
-    /** Including withdrawn ones, for the donor's own management screens. */
     public function findAny(int $id): ?array
     {
         return Database::one('SELECT * FROM reuse_items WHERE id = ? LIMIT 1', [$id]);
     }
 
-    /**
-     * The donor's own listings, with the number of requests waiting on each.
-     *
-     * Withdrawn listings are included on purpose: soft delete keeps the row,
-     * and the donor needs to see it to relist it. Everyone else's views filter
-     * them out.
-     */
+    public function isLocked(int $id): bool
+    {
+        return (bool) Database::value('SELECT ' . self::lockedSql('?'), [$id]);
+    }
+
+    private static function lockedSql(string $itemId): string
+    {
+        return "EXISTS (SELECT 1 FROM item_requests lr
+                         WHERE lr.item_id = {$itemId}
+                           AND lr.status <> 'withdrawn'
+                           AND lr.deleted_at IS NULL)";
+    }
+
     public function forDonor(int $donorId): array
     {
         return Database::all(
@@ -155,6 +128,7 @@ class ReuseItem extends Model
                     (SELECT im.id FROM item_images im
                       WHERE im.item_id = i.id
                    ORDER BY im.is_primary DESC, im.id ASC LIMIT 1) AS image_id,
+                    " . self::lockedSql('i.id') . " AS locked,
                     i.deleted_at
                FROM reuse_items i
                JOIN item_categories c ON c.id = i.category_id
@@ -165,7 +139,6 @@ class ReuseItem extends Model
         );
     }
 
-    /** "Similar items" strip on the detail page - same category, not this one. */
     public function similar(int $categoryId, int $excludeId, int $limit = 4): array
     {
         $ph = implode(',', array_fill(0, count(self::PUBLIC_STATUSES), '?'));
@@ -186,10 +159,8 @@ class ReuseItem extends Model
         );
     }
 
-    /** Counts for the donor's own listing tabs. */
     public function statusCountsFor(int $donorId): array
     {
-        // Withdrawn listings counted too, so the Removed tile is not always 0.
         $rows = Database::all(
             "SELECT status, COUNT(*) AS n
                FROM reuse_items
@@ -205,10 +176,6 @@ class ReuseItem extends Model
         return $counts;
     }
 
-    /**
-     * The figures across the top of the public donor profile. Everything here
-     * is counted from real rows - there are no placeholder numbers.
-     */
     public function donorStats(int $donorId): array
     {
         $items = Database::one(
@@ -238,16 +205,6 @@ class ReuseItem extends Model
         ];
     }
 
-    // ---------- filter helpers ----------
-
-    /**
-     * Shared WHERE for browse() and browseCount(), so paging cannot drift.
-     *
-     * An allowlist, not a deny list. It used to read `status <> 'removed'`,
-     * which meant every state added to the ENUM later was public by default -
-     * and `pending` and `rejected`, added 2026-08-18, are exactly the two that
-     * must not be. Naming what may be shown fails closed instead.
-     */
     private function browseWhere(array $filters): array
     {
         $ph     = implode(',', array_fill(0, count(self::PUBLIC_STATUSES), '?'));
@@ -280,7 +237,6 @@ class ReuseItem extends Model
         return [$sql, $params];
     }
 
-    /** Sort keys come from a fixed list - never interpolate user input here. */
     private function orderFor(string $sort): string
     {
         return match ($sort) {

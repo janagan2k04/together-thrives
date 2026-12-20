@@ -3,21 +3,11 @@ namespace Services;
 
 use Core\Database;
 use Core\FileUploader;
-use Core\Logger;
 use Models\Reuse\ItemImage;
 use Models\Reuse\ReuseItem;
 
-/**
- * Business rules for reuse listings.
- *
- * A listing is a row in `reuse_items` plus zero or more rows in `item_images`,
- * and the photos are files on disk as well. Moving a file cannot be rolled
- * back, so photos are stored first and deleted again if the insert fails -
- * the same shape RegistrationService uses for proof documents.
- */
 class ReuseService
 {
-    /** The design allows five photos per listing, 5 MB each. */
     public const MAX_PHOTOS = 5;
 
     private ReuseItem $items;
@@ -29,10 +19,6 @@ class ReuseService
         $this->images = new ItemImage();
     }
 
-    /**
-     * @param array $photos entries from $_FILES, already normalised
-     * @return int the new item id
-     */
     public function create(int $donorId, array $data, array $photos): int
     {
         $paths = $this->storePhotos($photos);
@@ -48,14 +34,11 @@ class ReuseService
                     'quantity'       => (int) $data['quantity'],
                     'city_id'        => (int) $data['city_id'],
                     'pickup_note'    => ($data['pickup_note'] ?? '') ?: null,
-                    // Not ITEM_AVAILABLE. Every post on the platform waits for
-                    // an administrator; reuse was the last module publishing on
-                    // save. ContentVerificationService moves it on.
                     'status'         => ITEM_PENDING,
                 ]);
 
                 $this->attachPhotos($itemId, $paths, true);
-                Logger::audit("Reuse item {$itemId} listed by user {$donorId}");
+                Audit::record("Reuse item {$itemId} listed by user {$donorId}");
 
                 return $itemId;
             });
@@ -65,19 +48,6 @@ class ReuseService
         }
     }
 
-    /**
-     * Edit an existing listing. New photos are added to the ones already there;
-     * the donor removes old ones explicitly through $removeImageIds.
-     *
-     * An approved listing goes back to `pending` on save - the title, condition
-     * and photos are exactly what the administrator checked, so letting an edit
-     * through silently would publish unreviewed content. The same rule the
-     * other three modules apply. A listing that already found a recipient
-     * (`reserved` / `donated`) is left alone: sending it back to the queue
-     * would strip a decision that has already been acted on.
-     *
-     * @param array $removeImageIds ids from the edit form - checked against the item
-     */
     public function update(int $itemId, array $data, array $photos, array $removeImageIds = []): void
     {
         $current = $this->items->findAny($itemId);
@@ -105,12 +75,10 @@ class ReuseService
 
                 $dropped = $this->detachPhotos($itemId, $removeImageIds);
 
-                // If removing photos left the listing with none, the first of
-                // the newly uploaded ones becomes the cover.
                 $needsCover = $this->images->primaryFor($itemId) === null;
                 $this->attachPhotos($itemId, $paths, $needsCover);
 
-                Logger::audit("Reuse item {$itemId} updated");
+                Audit::record("Reuse item {$itemId} updated");
                 return $dropped;
             });
         } catch (\Throwable $e) {
@@ -118,15 +86,9 @@ class ReuseService
             throw $e;
         }
 
-        // Only once the rows are gone for good - a rolled-back transaction must
-        // not leave the listing pointing at files that were already unlinked.
         $this->discard($dropped);
     }
 
-    /**
-     * Withdraw a listing. Soft delete only: the row stays for the donor's
-     * impact figures and for any request history hanging off it.
-     */
     public function withdraw(int $itemId): void
     {
         Database::transaction(function () use ($itemId) {
@@ -134,37 +96,25 @@ class ReuseService
             $this->items->delete($itemId);
         });
 
-        Logger::audit("Reuse item {$itemId} withdrawn");
+        Audit::record("Reuse item {$itemId} withdrawn");
     }
 
-    /** Undo a withdrawal: the row comes back and the item is offered again. */
     public function relist(int $itemId): void
     {
         Database::transaction(function () use ($itemId) {
             $this->items->restore($itemId);
-            // Back to the queue, not straight back to the grid. A withdrawn
-            // listing may never have been approved in the first place, and this
-            // way relist cannot be used to put rejected content back in public.
             $this->items->update($itemId, ['status' => ITEM_PENDING]);
         });
 
-        Logger::audit("Reuse item {$itemId} relisted");
+        Audit::record("Reuse item {$itemId} relisted");
     }
 
-    // ---------- photos ----------
-
-    /**
-     * $_FILES gives one entry per key with parallel arrays when the input is
-     * multiple; turn that back into a list of single-file arrays and drop the
-     * empty slots a browser sends for unfilled inputs.
-     */
     public static function normalizeFiles(?array $field): array
     {
         if (!$field || !isset($field['name'])) {
             return [];
         }
 
-        // Single-file input - already the right shape.
         if (!is_array($field['name'])) {
             return $field['error'] === UPLOAD_ERR_NO_FILE ? [] : [$field];
         }
@@ -185,7 +135,6 @@ class ReuseService
         return $files;
     }
 
-    /** @return string[] stored relative paths */
     private function storePhotos(array $photos): array
     {
         if (count($photos) > self::MAX_PHOTOS) {
@@ -195,10 +144,9 @@ class ReuseService
         $paths = [];
         try {
             foreach ($photos as $photo) {
-                $paths[] = FileUploader::store($photo, 'items', ['jpg', 'png', 'webp'], 5);
+                $paths[] = FileUploader::store($photo, 'items', ['jpg', 'png'], 5);
             }
         } catch (\Throwable $e) {
-            // One bad file must not leave the earlier ones orphaned on disk.
             $this->discard($paths);
             throw $e;
         }
@@ -216,12 +164,6 @@ class ReuseService
         }
     }
 
-    /**
-     * Remove the photos the donor unticked. Ids come from a form, so each one
-     * is matched against this item before anything is deleted.
-     *
-     * @return string[] the paths whose rows were removed
-     */
     private function detachPhotos(int $itemId, array $removeImageIds): array
     {
         $paths = [];
@@ -234,8 +176,6 @@ class ReuseService
             $paths[] = $image['file_path'];
         }
 
-        // Deleting the cover promotes whatever is left, so a listing never
-        // shows a blank card while it still has photos.
         $remaining = $paths ? $this->images->forItem($itemId) : [];
         if ($remaining && !$remaining[0]['is_primary']) {
             $this->images->makePrimary((int) $remaining[0]['id'], $itemId);
@@ -244,7 +184,6 @@ class ReuseService
         return $paths;
     }
 
-    /** @param string[] $paths */
     private function discard(array $paths): void
     {
         foreach ($paths as $path) {

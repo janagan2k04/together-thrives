@@ -4,17 +4,11 @@ namespace Models\Reuse;
 use Core\Database;
 use Core\Model;
 
-/**
- * A recipient's rating of a donation. Shown on the public donor profile.
- * The table has `deleted_at` but no `updated_at`, so the inherited update()
- * cannot be used - a review is written once and not edited.
- */
 class ReuseFeedback extends Model
 {
     protected string $table = 'reuse_feedback';
     protected array  $fillable = ['item_id', 'recipient_id', 'rating', 'comment'];
 
-    /** Reviews of everything this donor has given away, newest first. */
     public function forDonor(int $donorId, int $limit = 10): array
     {
         return Database::all(
@@ -30,13 +24,6 @@ class ReuseFeedback extends Model
         );
     }
 
-    /**
-     * Has this recipient already rated this donation?
-     *
-     * There is no unique key on (item_id, recipient_id) in the frozen schema,
-     * so nothing at the database level stops a second review. This is the check
-     * that does - call it before writing.
-     */
     public function existsFor(int $itemId, int $recipientId): bool
     {
         return (bool) Database::value(
@@ -46,7 +33,6 @@ class ReuseFeedback extends Model
         );
     }
 
-    /** Average rating and review count, or nulls when nobody has rated yet. */
     public function summaryFor(int $donorId): array
     {
         $row = Database::one(
