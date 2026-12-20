@@ -1,16 +1,4 @@
 <?php
-/**
- * "Donation" - frame 1 of Donation-User.svg. The community browse screen.
- *
- * Weeks 4-5: real `donation_requests` rows, approved ones only.
- *
- * The four tabs and the filter dropdowns the frame draws are query strings, so
- * every tab is a shareable URL and the back button behaves. Open to guests,
- * which is why the card call to action drops to Sign in when logged out.
- *
- * The frame's "Any Urgency" filter is gone: there is no urgency column anywhere
- * in the frozen schema, so it could only ever have filtered on nothing.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $tabs = [
@@ -20,7 +8,6 @@ $tabs = [
     'mine'  => 'My Donations',
 ];
 
-/** Only water has its own glyph in the icon set; the rest get a neutral box. */
 $itemIcon = static fn(string $name): string => $name === 'Water & Drinks' ? 'droplet' : 'inbox';
 ?>
 
@@ -36,12 +23,6 @@ $itemIcon = static fn(string $name): string => $name === 'Water & Drinks' ? 'dro
 
 <?php if ($impact): ?>
   <?php
-  /*
-   * Every tile is counted against the signed-in account, so these read 0 until
-   * the donor has actually given something. The Figma's "Lives Impacted" is not
-   * here: how many people a gift reaches is not a number this platform can
-   * count, and "Requests Supported" is.
-   */
   $tones = ['green' => 'green', 'blue' => 'brand', 'amber' => 'amber'];
   $icons = ['green' => 'inbox', 'blue' => 'gift', 'amber' => 'users'];
   ?>
@@ -67,9 +48,6 @@ $itemIcon = static fn(string $name): string => $name === 'Water & Drinks' ? 'dro
 </nav>
 
 <?php if ($tab === 'mine'): ?>
-  <?php /* The donor's own giving - `item_reservations` and `fund_donations`
-           merged into one list, newest first, because a donor thinks of the two
-           as one thing they did. */ ?>
   <?php if (!$myGiving): ?>
     <div class="panel">
       <div class="panel__body empty-state">
@@ -96,9 +74,6 @@ $itemIcon = static fn(string $name): string => $name === 'Water & Drinks' ? 'dro
             <div class="don-card__meta">
               <span class="badge badge--<?= e($g['tone']) ?>"><?= e($g['status']) ?></span>
 
-              <?php /* Undo, for an item promise the requester has not confirmed
-                        yet. A paid fund donation has no undo - the money has
-                        left - so no button is drawn for one. */ ?>
               <?php if ($g['kind'] === 'items' && $g['raw_status'] === 'reserved'): ?>
                 <form method="post" class="inline"
                       action="<?= url('/donations/' . $g['request_id'] . '/reservations/' . $g['id'] . '/cancel') ?>">
@@ -175,11 +150,6 @@ $itemIcon = static fn(string $name): string => $name === 'Water & Drinks' ? 'dro
 
           <p class="don-card__text"><?= e($r['description']) ?></p>
 
-          <?php /* Status and the closing date used to sit in a right-hand
-                    progress column. The column came off on 2026-09-13 - a
-                    percentage complete is a claim the card does not need to make
-                    - and these two, which are facts about the request, moved
-                    here. */ ?>
           <div class="don-card__meta">
             <?php if ($r['status'] === REQUEST_OPEN && (int) $r['days_left'] >= 0): ?>
               <span class="don-card__ends">
