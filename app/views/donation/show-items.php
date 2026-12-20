@@ -1,23 +1,9 @@
+<?php require_once APP_PATH . '/views/partials/reveal-contact.php'; ?>
 <?php
-/**
- * "Donation's Further Details - item" - frame 2 of Donation-User.svg.
- *
- * The donor-facing detail for an **item** request. The request, its item lines
- * and the reservations against it are all real rows: Reserve writes
- * `item_reservations` and moves `requested_items.qty_reserved`, and Undo on the
- * donor's own panel moves both back.
- *
- * Open to guests, which is why Reserve drops to Sign in when logged out.
- *
- * The frame's High Urgency badge, pickup address and operating hours are gone:
- * none of them has a column in the frozen schema, and a badge that is always
- * absent is worse than no badge.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 use Models\Donation\ItemReservation;
 
-/** Two letters for the avatar, from whatever the name gives us. */
 $initialsOf = static function (?string $name): string {
     $parts = preg_split('/\s+/', trim((string) $name)) ?: [];
     $first = mb_substr($parts[0] ?? '', 0, 1);
@@ -61,15 +47,18 @@ $itemIcon = static fn(string $name): string => $name === 'Water & Drinks' ? 'dro
 
 <div class="split">
   <div class="stack">
+    <?php require APP_PATH . '/views/donation/_outcome.php'; ?>
 
     <section class="panel">
       <div class="panel__head"><?= icon('file-text') ?><h2>Disaster Context</h2></div>
       <div class="panel__body">
-        <div class="don-photo">
-          Disaster area photograph
-          <span class="don-photo__tag">Affected Area: <?= e($r['district']) ?> District</span>
-        </div>
-        <p style="margin-top:var(--s-4);font-size:var(--fs-base);color:var(--ink-2)"><?= e($r['description']) ?></p>
+        <?php if (!empty($r['cover_image'])): ?>
+          <figure class="don-photo">
+            <img src="<?= url('/donations/image/' . $r['id']) ?>" alt="<?= e($r['title']) ?>">
+            <figcaption class="don-photo__tag">Affected Area: <?= e($r['district']) ?> District</figcaption>
+          </figure>
+        <?php endif; ?>
+        <p style="<?= !empty($r['cover_image']) ? 'margin-top:var(--s-4);' : '' ?>font-size:var(--fs-base);color:var(--ink-2)"><?= e($r['description']) ?></p>
         <?php if (!empty($r['disaster_details'])): ?>
           <p style="margin-top:var(--s-3);font-size:var(--fs-base);color:var(--ink-2)"><?= e($r['disaster_details']) ?></p>
         <?php endif; ?>
@@ -91,7 +80,7 @@ $itemIcon = static fn(string $name): string => $name === 'Water & Drinks' ? 'dro
             </span>
           </div>
           <div class="don-contact">
-            <div><?= icon('phone') ?><?= e($r['requester_phone'] ?: 'Not recorded') ?></div>
+            <div><?= icon('phone') ?><?= reveal_contact($r['requester_phone'], 'Not recorded') ?></div>
             <div><?= icon('mail') ?><?= e($r['requester_email']) ?></div>
           </div>
         </div>
@@ -173,9 +162,6 @@ $itemIcon = static fn(string $name): string => $name === 'Water & Drinks' ? 'dro
       </div>
     </section>
 
-    <?php /* What this donor has promised, and the two ways to take it back.
-              Drawn only when there is something to take back - a panel that is
-              always empty is noise on everyone else's screen. */ ?>
     <?php if ($mine): ?>
       <section class="panel">
         <div class="panel__head"><?= icon('inbox') ?><h2>Your reservations</h2></div>
@@ -203,8 +189,6 @@ $itemIcon = static fn(string $name): string => $name === 'Water & Drinks' ? 'dro
                       </button>
                     </form>
                   <?php else: ?>
-                    <?php /* Received already - the goods arrived, so there is
-                              nothing to give back and no button to press. */ ?>
                     <span class="muted">Received</span>
                   <?php endif; ?>
                 </td>

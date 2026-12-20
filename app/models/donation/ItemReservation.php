@@ -4,21 +4,6 @@ namespace Models\Donation;
 use Core\Database;
 use Core\Model;
 
-/**
- * A donor promising a quantity of one requested item.
- *
- * `reserved` means promised, `delivered` means it arrived, `confirmed` means the
- * requester checked it in. Only the requester moves a row past `reserved` - a
- * donor cannot confirm their own delivery.
- *
- * The quantity lives in two places on purpose: on this row, and summed into
- * `requested_items.qty_reserved` so the progress bar on the request does not
- * need a join to draw. Those two must never disagree, which is why every write
- * here moves both inside one transaction.
- *
- * `requested_items` has a `deleted_at` but no `created_at` or `updated_at`, so
- * `Model::update()` fails on it - its writes go through Database::run() below.
- */
 class ItemReservation extends Model
 {
     protected string $table = 'item_reservations';
@@ -26,7 +11,6 @@ class ItemReservation extends Model
         'requested_item_id', 'donor_id', 'quantity', 'status', 'confirmed_by', 'confirmed_at',
     ];
 
-    /** `status` ENUM, worded as the screens show it. */
     public const STATUSES = [
         'reserved'  => 'Reserved',
         'delivered' => 'Delivered',
@@ -41,16 +25,6 @@ class ItemReservation extends Model
         'cancelled' => 'red',
     ];
 
-    /**
-     * Reserve a quantity, and move `qty_reserved` with it.
-     *
-     * The UPDATE carries its own guard: `qty_reserved + ? <= qty_required`
-     * means two donors reserving the last of something at the same moment
-     * cannot both succeed. The check happens in the database, where it is
-     * atomic, rather than in PHP where it is a race.
-     *
-     * Returns the reservation id, or 0 when there was not enough left.
-     */
     public function reserve(int $requestedItemId, int $donorId, int $quantity): int
     {
         return Database::transaction(function () use ($requestedItemId, $donorId, $quantity) {
@@ -75,21 +49,6 @@ class ItemReservation extends Model
         });
     }
 
-    /**
-     * The donor takes a promise back, and `qty_reserved` comes back with it.
-     *
-     * Only a row still at `reserved` can be withdrawn. Once the requester has
-     * confirmed it the goods are counted in `qty_received`, and rolling the
-     * reservation back would leave the request claiming items that arrived
-     * against a promise nobody made.
-     *
-     * The guard is on the UPDATE, not in PHP: the requester pressing Confirm
-     * received at the same moment the donor presses Undo is a race, and the two
-     * outcomes are not the same. Whichever statement runs first wins, and the
-     * other changes nothing.
-     *
-     * Returns true when the reservation was actually withdrawn.
-     */
     public function cancel(int $id, int $donorId): bool
     {
         return (bool) Database::transaction(function () use ($id, $donorId) {
@@ -109,8 +68,6 @@ class ItemReservation extends Model
                 [$id]
             );
 
-            // GREATEST(), so a row that has somehow been decremented already
-            // cannot drive an UNSIGNED column below zero and abort the write.
             Database::run(
                 'UPDATE requested_items
                     SET qty_reserved = GREATEST(0, CAST(qty_reserved AS SIGNED) - ?)
@@ -122,7 +79,6 @@ class ItemReservation extends Model
         });
     }
 
-    /** This donor's own live promises against one request, for the Undo list. */
     public function forDonorAndRequest(int $donorId, int $requestId): array
     {
         return Database::all(
@@ -136,13 +92,6 @@ class ItemReservation extends Model
         );
     }
 
-    /**
-     * The requester confirms a delivery arrived.
-     *
-     * `qty_received` moves here and `qty_reserved` stays where it is: the goods
-     * were promised and then delivered, and rolling the reservation back would
-     * free the same quantity to be promised again.
-     */
     public function confirm(int $id, int $requesterId): void
     {
         Database::transaction(function () use ($id, $requesterId) {
@@ -168,7 +117,6 @@ class ItemReservation extends Model
         });
     }
 
-    /** One reservation with the request it belongs to, for ownership checks. */
     public function findWithRequest(int $id): ?array
     {
         return Database::one(
@@ -182,7 +130,6 @@ class ItemReservation extends Model
         );
     }
 
-    /** Everyone who has promised something against one request. */
     public function forRequest(int $requestId): array
     {
         return Database::all(
@@ -198,7 +145,6 @@ class ItemReservation extends Model
         );
     }
 
-    /** Everything this donor has promised, newest first. */
     public function forDonor(int $donorId): array
     {
         return Database::all(
@@ -217,18 +163,6 @@ class ItemReservation extends Model
         );
     }
 
-    /**
-     * Distinct requests this donor has supported - by giving items, by giving
-     * money, or both.
-     *
-     * The fund half is not an afterthought: this counts what the tile beside it
-     * calls "Requests Supported", and a donor who has only ever paid into a fund
-     * has supported every one of those requests. Counting reservations alone
-     * showed them a total of 0 next to a Funds Donated figure that was not.
-     *
-     * UNION, not UNION ALL: a request given both items and money is one request
-     * supported, not two.
-     */
     public function requestCountFor(int $donorId): int
     {
         return (int) Database::value(
@@ -246,7 +180,6 @@ class ItemReservation extends Model
         );
     }
 
-    /** Total units of anything this donor has promised. */
     public function itemCountFor(int $donorId): int
     {
         return (int) Database::value(

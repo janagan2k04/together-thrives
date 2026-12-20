@@ -8,21 +8,6 @@ use Models\Donation\ItemReservation;
 use Models\Donation\RequestedItem;
 use Models\Notification;
 
-/**
- * Reserving items against a donation request - the Reserve button on each row of
- * the Items Needed panel (frame 2 of Donation-User.svg) - and the requester
- * confirming that what was promised arrived.
- *
- * The reservation and `requested_items.qty_reserved` move together inside one
- * transaction, and the guard against over-reserving is a condition on the UPDATE
- * rather than a check in PHP: two donors reserving the last of something at the
- * same moment is a race, and only the database can settle it. See
- * Models\Donation\ItemReservation::reserve().
- *
- * The item id posted by the form is checked back to the request in the URL. A
- * donor could otherwise reserve against one request's item while looking at
- * another's page.
- */
 class ItemReservationController extends Controller
 {
     private ItemReservation $reservations;
@@ -32,11 +17,8 @@ class ItemReservationController extends Controller
         $this->reservations = new ItemReservation();
     }
 
-    /** CREATE - the donor reserves a quantity of one requested item. */
     public function store(string $id): void
     {
-        // Only an approved request can be reserved against - one still waiting
-        // on an administrator is not public.
         $request = (new DonationRequest())->findDetail((int) $id);
         if (!$request || !in_array($request['status'], DonationRequest::PUBLIC_STATUSES, true)) {
             $this->abort(404, 'Donation request not found.');
@@ -44,6 +26,11 @@ class ItemReservationController extends Controller
 
         if ($request['request_type'] !== 'items') {
             $this->abort(404, 'This request does not take item donations.');
+        }
+
+        if ($request['status'] !== REQUEST_OPEN) {
+            Session::flash('error', 'This request has closed and is no longer taking pledges.');
+            $this->redirect('/donations/' . $request['id']);
         }
 
         $data = $this->validate([
@@ -85,13 +72,6 @@ class ItemReservationController extends Controller
         $this->redirect('/donations/' . $id);
     }
 
-    /**
-     * DELETE, donor side - one reservation is withdrawn.
-     *
-     * Ownership is the donor's, not the requester's: this is their own promise.
-     * `ItemReservation::cancel()` re-checks both the owner and the state inside
-     * the UPDATE, so a replayed form gives back the quantity once and no more.
-     */
     public function cancel(string $id, string $reservationId): void
     {
         $row = $this->reservations->findWithRequest((int) $reservationId);
@@ -125,14 +105,6 @@ class ItemReservationController extends Controller
         $this->redirect('/donations/' . $id);
     }
 
-    /**
-     * The donor leaves a request altogether - every promise of theirs on it that
-     * has not been received yet goes back.
-     *
-     * One button rather than pressing Undo down a list, because "I cannot help
-     * with this after all" is one decision. Anything the requester has already
-     * confirmed stays: those goods arrived.
-     */
     public function leave(string $id): void
     {
         $request = (new DonationRequest())->findDetail((int) $id);
@@ -171,13 +143,6 @@ class ItemReservationController extends Controller
         $this->redirect('/donations/' . $id);
     }
 
-    /**
-     * The requester marks a reservation as received.
-     *
-     * Ownership is checked against the request the item belongs to, not against
-     * the reservation - the donor owns the promise, the requester owns the
-     * confirmation.
-     */
     public function confirm(string $id, string $reservationId): void
     {
         $row = $this->reservations->findWithRequest((int) $reservationId);
