@@ -1,8 +1,4 @@
 <?php
-/**
- * One item card, as used by the browse grid and the "Similar items" strip.
- * Expects $item with: id, title, status, category, city, created_at, image_id.
- */
 $statusLabel = \Models\Reuse\ReuseItem::STATUSES[$item['status']] ?? $item['status'];
 ?>
 <a class="item-card" href="<?= url('/reuse/' . $item['id']) ?>">
