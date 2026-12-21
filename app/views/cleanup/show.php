@@ -1,26 +1,13 @@
 <?php
-/**
- * Campaign detail for a volunteer - the screen behind a card title on /cleanup.
- *
- * Cleanup-User.svg has no standalone detail frame: the browse card joins
- * straight from the list, and everything a volunteer is shown about a campaign
- * lives in the right-hand column of the Join frame. So this page is that column
- * opened out, with the Join button the list would otherwise have given. Open to
- * guests, which is why the call to action drops to Sign in when logged out.
- *
- * The Figma's exact location, minimum age, visibility setting and "Viewed"
- * counter have no column in `cleanup_events`. They are collected on the create
- * form with a hint and left off this screen rather than printed blank - an empty
- * row or an invented number reads worse than an absent one.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 use Models\Cleanup\CleanupEvent;
+use Models\Cleanup\EventRegistration;
 use Models\Organization;
 
 $ev        = $event;
 $spotsLeft = max(0, (int) $ev['volunteer_limit'] - (int) $ev['registered']);
-$fill      = CleanupEvent::fillPercent($ev);
+$multiDay  = CleanupEvent::isMultiDay($ev);
 $hours     = rtrim(rtrim((string) $ev['duration_hours'], '0'), '.');
 
 $orgType = Organization::TYPES[$ev['org_type']] ?? 'Organisation';
@@ -47,24 +34,105 @@ $orgSub  = $orgType . ($ev['organiser_verified'] ? ' · Verified' : '');
 <div class="split">
   <div class="stack">
 
+    <?php if (!empty($ev['cover_image'])): ?>
+      <img class="cl-cover" src="<?= url('/cleanup/image/' . $ev['id']) ?>"
+           alt="<?= e($ev['title']) ?>">
+    <?php endif; ?>
+
+    <?php if ($impact): ?>
+      <section class="panel">
+        <div class="panel__head"><?= icon('file-check') ?><h2>Campaign outcome</h2>
+          <small>Published <?= e(format_date($impact['published_at'])) ?></small></div>
+        <div class="panel__body">
+          <p style="font-size:var(--fs-base);color:var(--ink-2)"><?= nl2br(e($impact['summary'])) ?></p>
+          <dl class="kv" style="margin-top:var(--s-4)">
+            <div><dt>Volunteers who took part</dt><dd><?= e($impact['volunteers_attended']) ?></dd></div>
+            <?php if ((float) $impact['total_waste_kg'] > 0): ?>
+              <div><dt>Waste weighed</dt><dd><?= e(rtrim(rtrim(number_format((float) $impact['total_waste_kg'], 2), '0'), '.')) ?> kg</dd></div>
+            <?php endif; ?>
+          </dl>
+        </div>
+      </section>
+    <?php endif; ?>
+
+    <?php if ($photos): ?>
+      <section class="panel">
+        <div class="panel__head"><?= icon('eye') ?><h2>Photos</h2></div>
+        <div class="panel__body">
+          <div class="review-photos">
+            <?php foreach ($photos as $ph): ?>
+              <figure style="margin:0">
+                <a href="<?= url('/cleanup/photo/' . $ph['id']) ?>" target="_blank" rel="noopener">
+                  <img src="<?= url('/cleanup/photo/' . $ph['id']) ?>"
+                       alt="<?= e(\Models\Cleanup\EventPhoto::TYPES[$ph['photo_type']]) ?> the campaign">
+                </a>
+                <figcaption><small><?= e(\Models\Cleanup\EventPhoto::TYPES[$ph['photo_type']]) ?></small></figcaption>
+              </figure>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      </section>
+    <?php endif; ?>
+
     <section class="panel">
       <div class="panel__head"><?= icon('file-text') ?><h2>About this campaign</h2></div>
       <div class="panel__body">
         <p style="font-size:var(--fs-base);color:var(--ink-2)"><?= e($ev['description']) ?></p>
 
         <dl class="kv" style="margin-top:var(--s-5)">
-          <div><dt>Date</dt><dd><?= e(format_date($ev['event_date'])) ?></dd></div>
+          <div><dt><?= $multiDay ? 'Dates' : 'Date' ?></dt><dd><?= e(CleanupEvent::dateRange($ev)) ?></dd></div>
           <div><dt>Time</dt>
             <dd><?= e(date('g:i A', strtotime($ev['start_time']))) ?> -
-                <?= e(date('g:i A', strtotime($ev['end_time']))) ?></dd></div>
+                <?= e(date('g:i A', strtotime($ev['end_time']))) ?>
+                <?= $multiDay ? ', each day' : '' ?></dd></div>
           <div><dt>Meeting point</dt><dd><?= e($ev['meeting_point']) ?></dd></div>
-          <div><dt>Duration</dt><dd><?= e($hours) ?> hours</dd></div>
+          <div><dt>Duration</dt><dd><?= e($hours) ?> hours<?= $multiDay ? ' a day' : '' ?></dd></div>
           <?php if ($ev['equipment_provided']): ?>
             <div><dt>Equipment provided</dt><dd><?= e($ev['equipment_provided']) ?></dd></div>
           <?php endif; ?>
         </dl>
       </div>
     </section>
+
+    <?php if (!empty($ev['waste_plan'])): ?>
+      <section class="panel">
+        <div class="panel__head"><?= icon('recycle') ?><h2>Waste management plan</h2></div>
+        <div class="panel__body">
+          <p style="font-size:var(--fs-sm);color:var(--ink-2)"><?= e($ev['waste_plan']) ?></p>
+        </div>
+      </section>
+    <?php endif; ?>
+
+    <?php if (!empty($waste)): ?>
+      <section class="panel">
+        <div class="panel__head"><?= icon('bar-chart') ?><h2>Waste reports</h2></div>
+        <div class="panel__body">
+          <ul class="cl-records">
+            <?php foreach ($waste as $w): ?>
+              <?php $wStatus = $w['disposal_status'] ?: 'pending'; ?>
+              <li>
+                <div class="row-between">
+                  <span class="badge badge--<?= e(\Models\Cleanup\WasteRecord::TONES[$wStatus] ?? 'neutral') ?>">
+                    <?= e(\Models\Cleanup\WasteRecord::DISPOSAL[$wStatus] ?? $wStatus) ?>
+                  </span>
+                  <small><?= e(format_date($w['created_at'])) ?></small>
+                </div>
+                <p><?= e(\Models\Cleanup\WasteRecord::line($w)) ?></p>
+                <?php if (!empty($wastePhotos[(int) $w['id']])): ?>
+                  <div class="review-photos cl-waste-photos">
+                    <?php foreach ($wastePhotos[(int) $w['id']] as $wp): ?>
+                      <a href="<?= url('/cleanup/waste-photo/' . $wp['id']) ?>" target="_blank" rel="noopener">
+                        <img src="<?= url('/cleanup/waste-photo/' . $wp['id']) ?>" alt="Waste report photo">
+                      </a>
+                    <?php endforeach; ?>
+                  </div>
+                <?php endif; ?>
+              </li>
+            <?php endforeach; ?>
+          </ul>
+        </div>
+      </section>
+    <?php endif; ?>
 
     <section class="panel">
       <div class="panel__head"><?= icon('shield-check') ?><h2>Safety guidelines</h2></div>
@@ -80,7 +148,6 @@ $orgSub  = $orgType . ($ev['organiser_verified'] ? ' · Verified' : '');
     <section class="panel">
       <div class="panel__head"><?= icon('users') ?><h2>Volunteer places</h2></div>
       <div class="panel__body">
-        <div class="cl-progress"><div class="cl-progress__bar" style="width:<?= e($fill) ?>%"></div></div>
         <p class="cl-progress-note">
           <?= e($ev['registered']) ?> of <?= e($ev['volunteer_limit']) ?> places taken ·
           <strong><?= e($spotsLeft) ?> left</strong>
@@ -95,6 +162,13 @@ $orgSub  = $orgType . ($ev['organiser_verified'] ? ' · Verified' : '');
       <div class="panel__body">
         <strong style="display:block;font-size:var(--fs-base);color:var(--ink)"><?= e($ev['organiser']) ?></strong>
         <small style="color:var(--muted-3)"><?= e($orgSub) ?></small>
+
+        <?php if ($confirmedBy): ?>
+          <p class="cl-note cl-note--green" style="margin-top:var(--s-3)">
+            Confirmed by the Grama Niladhari of <?= e($confirmedBy['gn_division']) ?>
+            on <?= e(format_date($ev['gn_confirmed_at'])) ?>.
+          </p>
+        <?php endif; ?>
 
         <?php if ($ev['disaster_report']): ?>
           <dl class="kv kv--single" style="margin-top:var(--s-4)">
@@ -111,8 +185,6 @@ $orgSub  = $orgType . ($ev['organiser_verified'] ? ' · Verified' : '');
             <a class="btn btn--primary btn--block" href="<?= url('/login') ?>">Sign in to Join</a>
           <?php elseif ($joined): ?>
             <?php
-              // Where this member's own sign-up stands. A disabled button on its
-              // own never said whether the registration had gone anywhere.
               [$regText, $regTone] = match (true) {
                   $myAttendance && $myAttendance['checked_in_at'] !== null
                       => ['Checked in on the day', 'green'],
@@ -122,16 +194,20 @@ $orgSub  = $orgType . ($ev['organiser_verified'] ? ' · Verified' : '');
                       => ['Waiting for the organiser to confirm your place', 'amber'],
               };
             ?>
+            <?php $myDays = EventRegistration::unpackDates($myRegistration['attend_dates'] ?? null); ?>
             <div class="cl-note cl-note--<?= e($regTone) ?>">
               <strong>You are registered</strong>
               <p><?= e($regText) ?>. Registered <?= e(time_ago($myRegistration['created_at'])) ?>.</p>
+              <?php if ($myDays): ?>
+                <p>Coming on <?= e(implode(', ', array_map('format_date', $myDays))) ?>.</p>
+              <?php endif; ?>
             </div>
+            <?php if ($groupId): ?>
+              <a class="btn btn--outline btn--block" href="<?= url('/messages/' . $groupId) ?>">Open group chat</a>
+            <?php endif; ?>
             <a class="btn btn--outline btn--block" href="<?= url('/my/activities') ?>">
               See my registrations
             </a>
-            <?php /* Withdrawing. Closed once the organiser has checked the
-                      volunteer in - they came, and the attendance record is the
-                      organiser's to change. */ ?>
             <?php if (!$myAttendance || $myAttendance['checked_in_at'] === null): ?>
               <form method="post" action="<?= url('/cleanup/' . $ev['id'] . '/leave') ?>">
                 <?= csrf_field() ?>
