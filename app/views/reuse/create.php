@@ -1,5 +1,4 @@
 <?php
-/** "Reuse - Donate an Item" frame from UI/Reuse/Reuse.svg. */
 require_once APP_PATH . '/views/partials/icons.php';
 ?>
 
