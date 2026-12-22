@@ -1,16 +1,4 @@
 <?php
-/**
- * "Cleanup : Join Campaign" - frame 3 of Cleanup-User.svg.
- *
- * `event_registrations` holds the emergency contact, the skills and the status;
- * the volunteer's own name, NIC, phone and email are already on `users`, so the
- * four fields at the top are shown pre-filled and confirmed rather than stored
- * a second time.
- *
- * The form asks for exactly what it stores: who you are, how to reach you, one
- * emergency contact and the skills you can offer. Availability and t-shirt size
- * have no column anywhere and are not drawn.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 use Models\Cleanup\CleanupEvent;
@@ -18,6 +6,11 @@ use Models\Cleanup\CleanupEvent;
 $ev        = $event;
 $spotsLeft = max(0, $ev['volunteer_limit'] - $ev['registered']);
 $me        = $user ?? [];
+
+$days     = CleanupEvent::dates($ev);
+$multiDay = count($days) > 1;
+$picked   = form_state()['old']['attend_dates'] ?? $days;
+$picked   = is_array($picked) ? array_map('strval', $picked) : $days;
 ?>
 
 <a class="back-link" href="<?= url('/cleanup/' . $ev['id']) ?>"><?= icon('arrow-left') ?>Back to Campaign</a>
@@ -45,12 +38,13 @@ $me        = $user ?? [];
             <div class="field <?= has_error('full_name') ? 'field--invalid' : '' ?>">
               <label class="field__label" for="full_name">Full Name *</label>
               <input class="field__input" id="full_name" name="full_name"
-                     value="<?= old('full_name', $me['full_name'] ?? '') ?>">
+                     placeholder="Full Name"
+                     value="<?= old('full_name') ?>">
               <span class="field__error"><?= error_for('full_name') ?></span>
             </div>
             <div class="field <?= has_error('nic') ? 'field--invalid' : '' ?>">
               <label class="field__label" for="nic">NIC Number *</label>
-              <input class="field__input" id="nic" name="nic" placeholder="200145601234"
+              <input class="field__input" id="nic" name="nic" placeholder="200439808581 or 578806928V"
                      value="<?= old('nic', $me['nic'] ?? '') ?>">
               <span class="field__error"><?= error_for('nic') ?></span>
             </div>
@@ -71,10 +65,6 @@ $me        = $user ?? [];
             </div>
           </div>
 
-          <label class="cl-check">
-            <input type="checkbox" name="certificate_by_email" value="1" checked>
-            Send my digital certificate to this email after the campaign
-          </label>
         </div>
       </section>
 
@@ -101,9 +91,38 @@ $me        = $user ?? [];
         </div>
       </section>
 
+      <?php if ($multiDay): ?>
+        <section class="cl-sec">
+          <div class="cl-sec__head">
+            <span class="cl-sec__num">3</span>
+            <div><strong>Which Days</strong><small>This campaign runs on more than one day</small></div>
+          </div>
+          <div class="cl-sec__body">
+            <div class="field <?= has_error('attend_dates') ? 'field--invalid' : '' ?>" style="margin-bottom:0">
+              <span class="field__label">Days You Can Come *</span>
+              <div class="cl-pills">
+                <?php foreach ($days as $day): ?>
+                  <label class="cl-pill">
+                    <input type="checkbox" name="attend_dates[]" value="<?= e($day) ?>"
+                           <?= in_array($day, $picked, true) ? 'checked' : '' ?>>
+                    <span><?= e(format_date($day)) ?></span>
+                  </label>
+                <?php endforeach; ?>
+              </div>
+              <span class="field__error"><?= error_for('attend_dates') ?></span>
+              <span class="field__hint">
+                Every day runs <?= e(date('g:i A', strtotime($ev['start_time']))) ?> to
+                <?= e(date('g:i A', strtotime($ev['end_time']))) ?>. Tick only the days you can
+                attend - the organiser plans around it.
+              </span>
+            </div>
+          </div>
+        </section>
+      <?php endif; ?>
+
       <section class="cl-sec">
         <div class="cl-sec__head">
-          <span class="cl-sec__num cl-sec__num--blue">3</span>
+          <span class="cl-sec__num cl-sec__num--blue"><?= $multiDay ? 4 : 3 ?></span>
           <div><strong>Skills</strong><small>Helps organisers assign work areas</small></div>
         </div>
         <div class="cl-sec__body">
@@ -133,7 +152,7 @@ $me        = $user ?? [];
           </div>
 
           <div class="mini-list">
-            <div><span>Date</span><span><?= e($ev['event_date']) ?></span></div>
+            <div><span><?= $multiDay ? 'Dates' : 'Date' ?></span><span><?= e(CleanupEvent::dateRange($ev)) ?></span></div>
             <div><span>Time</span><span><?= e($ev['start_time']) ?> - <?= e($ev['end_time']) ?></span></div>
             <div><span>Meeting point</span><span><?= e($ev['meeting_point']) ?></span></div>
             <div><span>Location</span><span><?= e($ev['district']) ?></span></div>
