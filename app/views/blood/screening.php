@@ -1,13 +1,4 @@
 <?php
-/**
- * "Blood donation Form" from Blood-User.svg - the medical screening every donor
- * completes, reached from a camp or from a critical request.
- *
- * The questions come from `screening_questions`; each carries the
- * answer that defers a donor, which is what the controller scores on submit.
- * Every question is required - a half-answered medical form is worse than none,
- * so a blank is an error rather than an assumed "no".
- */
 require_once APP_PATH . '/views/partials/icons.php';
 ?>
 
@@ -37,13 +28,13 @@ require_once APP_PATH . '/views/partials/icons.php';
       <div class="field-row">
         <div class="field <?= has_error('full_name') ? 'field--invalid' : '' ?>">
           <label class="field__label" for="full_name">Full Name *</label>
-          <input class="field__input" id="full_name" name="full_name" placeholder="Enter your full name"
-                 value="<?= old('full_name', $user['full_name'] ?? '') ?>">
+          <input class="field__input" id="full_name" name="full_name" placeholder="Full Name"
+                 value="<?= old('full_name') ?>">
           <span class="field__error"><?= error_for('full_name') ?></span>
         </div>
         <div class="field <?= has_error('nic') ? 'field--invalid' : '' ?>">
           <label class="field__label" for="nic">NIC / Passport No. *</label>
-          <input class="field__input" id="nic" name="nic" placeholder="Enter NIC or Passport number"
+          <input class="field__input" id="nic" name="nic" placeholder="200439808581 or 578806928V"
                  value="<?= old('nic', $user['nic'] ?? '') ?>">
           <span class="field__error"><?= error_for('nic') ?></span>
         </div>
@@ -109,10 +100,6 @@ require_once APP_PATH . '/views/partials/icons.php';
       <div><strong>Donation Details</strong></div>
     </div>
     <div class="sec__body">
-      <?php /* Donation Type - Whole Blood or Apheresis - came off on 2026-09-18.
-                Nothing stored it: ScreeningService::answersFor() writes the
-                questionnaire and nothing else, so the radio was validated and
-                then dropped. A field with no column does not get drawn. */ ?>
       <div class="split split--even">
         <div class="field">
           <label class="field__label" for="last_donation">Last Donation Date</label>

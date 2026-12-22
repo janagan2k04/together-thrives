@@ -1,11 +1,4 @@
 <?php
-/**
- * "Blood Donation Form - Submitted" from Blood-User.svg.
- *
- * The eligibility verdict itself arrives as the flash message the layout
- * already renders above this card - the controller scores the answers the way
- * `screening_responses.result` will.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $next = [
