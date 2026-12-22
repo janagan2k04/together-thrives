@@ -1,11 +1,4 @@
 <?php
-/**
- * "Blood Donation" - the community hub, from Blood-User.svg.
- *
- * One screen, five tabs. All / Upcoming Camps / Critical Requests show the two
- * public lists; My Donations and My Registrations are the donor's own history.
- * The tab is a query string so each is a shareable URL.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 use Models\Blood\ScreeningResponse;
@@ -14,14 +7,8 @@ $showCamps    = in_array($tab, ['all', 'camps'], true);
 $showCritical = in_array($tab, ['all', 'critical'], true);
 $signedIn     = is_logged_in();
 
-/** 'HH:MM:SS' from a TIME column, as the design writes it. */
 $clock = static fn(?string $t): string => $t ? date('g:i A', strtotime($t)) : '-';
 
-/**
- * "12 Sep 2026" for a one-day camp, "12 Sep 2026 - 14 Sep 2026" for a range.
- * `campaign_end_date` arrived with migration 2026_08_18, so a row written
- * before it exists reads as a single day.
- */
 $dates = static function (array $r): string {
     $end = $r['campaign_end_date'] ?? null;
     return (!$end || $end === $r['campaign_date'])
@@ -29,7 +16,6 @@ $dates = static function (array $r): string {
         : format_date($r['campaign_date']) . ' - ' . format_date($end);
 };
 
-/** Days until a camp, for the chip on its card. */
 $chip = static function (string $date): array {
     $days = (int) floor((strtotime($date) - strtotime('today')) / 86400);
     return match (true) {
@@ -65,8 +51,6 @@ $chip = static function (string $date): array {
   <nav class="blood-tabs">
     <?php foreach ($tabs as $key => $label): ?>
       <?php
-        // My Donations and My Registrations are personal, so a signed-out
-        // visitor is not offered them at all.
         if (!$signedIn && in_array($key, ['donations', 'registrations'], true)) continue;
       ?>
       <a class="<?= $tab === $key ? 'is-active' : '' ?>"
@@ -82,7 +66,6 @@ $chip = static function (string $date): array {
     <?php endif; ?>
   </nav>
 
-  <?php /* ---------------- Upcoming camps ---------------- */ ?>
   <?php if ($showCamps): ?>
     <section class="sec" style="margin-bottom:var(--s-5)">
       <div class="sec__head">
@@ -133,7 +116,6 @@ $chip = static function (string $date): array {
     </section>
   <?php endif; ?>
 
-  <?php /* ---------------- Critical requests ---------------- */ ?>
   <?php if ($showCritical): ?>
     <section class="sec" style="margin-bottom:var(--s-5)">
       <div class="sec__head">
@@ -177,7 +159,6 @@ $chip = static function (string $date): array {
     </section>
   <?php endif; ?>
 
-  <?php /* ---------------- My Donations ---------------- */ ?>
   <?php if ($tab === 'donations'): ?>
     <?php if ($nextDonation): ?>
       <div class="alert alert--success alert--stack" style="margin-bottom:var(--s-5)">
@@ -261,7 +242,6 @@ $chip = static function (string $date): array {
     <?php endif; ?>
   <?php endif; ?>
 
-  <?php /* ---------------- My Registrations ---------------- */ ?>
   <?php if ($tab === 'registrations'): ?>
     <section class="sec" style="margin-bottom:var(--s-5)">
       <div class="sec__head">

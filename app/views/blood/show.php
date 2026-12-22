@@ -1,21 +1,9 @@
+<?php require_once APP_PATH . '/views/partials/reveal-contact.php'; ?>
 <?php
-/**
- * "Blood - Camp Details (View Details)" - the screen behind the View Details
- * button. Weeks 4-5: a real `blood_campaigns` row.
- *
- * The Figma's "Camp Type" readout (walk-in vs registered) has no column in the
- * frozen schema, so it is left out rather than invented - the same call made on
- * the blood types and the multi-day date range on the create form.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $clock = static fn(?string $t): string => $t ? date('g:i A', strtotime($t)) : '-';
 
-/**
- * "12 Sep 2026" for a one-day camp, "12 Sep 2026 - 14 Sep 2026" for a range.
- * `campaign_end_date` arrived with migration 2026_08_18, so a row written
- * before it exists reads as a single day.
- */
 $dates = static function (array $r): string {
     $end = $r['campaign_end_date'] ?? null;
     return (!$end || $end === $r['campaign_date'])
@@ -27,7 +15,6 @@ $registered = (int) $camp['registered'];
 $target     = (int) $camp['target_donors'];
 $remaining  = max(0, $target - $registered);
 
-// Days until the camp, for the chip in the corner.
 $days = (int) floor((strtotime($camp['campaign_date']) - strtotime('today')) / 86400);
 [$countdown, $tone] = match (true) {
     $days <= 0 => ['Today', 'red'],
@@ -36,7 +23,6 @@ $days = (int) floor((strtotime($camp['campaign_date']) - strtotime('today')) / 8
     default    => [$days . ' Days Left', 'blue'],
 };
 
-// Two letters from the organiser's name, for the avatar circle.
 $initials = strtoupper(implode('', array_map(
     static fn(string $w): string => $w[0],
     array_slice(preg_split('/\s+/', trim($camp['organiser'])) ?: [], 0, 2)
@@ -116,9 +102,6 @@ $before = [
           <div><strong>Schedule &amp; Location</strong><small>When and where to arrive</small></div>
         </div>
         <div class="sec__body">
-          <?php /* City and District were two readouts until 2026-08-27, when the
-                   lookup collapsed to one row per district and they started
-                   printing the same word twice. */ ?>
           <div class="readout-grid readout-grid--3" style="margin-bottom:var(--s-4)">
             <div class="readout"><span class="readout__label">Date</span>
               <span class="readout__value"><?= e($dates($camp)) ?></span></div>
@@ -133,7 +116,7 @@ $before = [
             <div class="readout"><span class="readout__label">Address</span>
               <span class="readout__value"><?= e($camp['address'] ?: '-') ?></span></div>
             <div class="readout"><span class="readout__label">Contact</span>
-              <span class="readout__value"><?= e($camp['contact_phone'] ?: '-') ?></span></div>
+              <span class="readout__value"><?= reveal_contact($camp['contact_phone']) ?></span></div>
           </div>
         </div>
       </section>
