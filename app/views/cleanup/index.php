@@ -1,20 +1,15 @@
 <?php
-/**
- * "Cleanup" - frame 1 of Cleanup-User.svg. Open to guests.
- *
- * The two tabs are a query string rather than JavaScript, so every tab is a
- * shareable URL and the back button behaves. The filter selects post the same
- * way and now really narrow the list - `CleanupEvent::browse()` applies them.
- *
- * Only approved campaigns reach this page. A campaign an administrator has not
- * published yet is private to the organisation that posted it.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 use Models\Cleanup\CleanupEvent;
 
-/** "Tomorrow, 7:00 AM" - the card's one-line when, built from the two columns. */
 $when = static function (array $ev): string {
+    $time = date('g:i A', strtotime($ev['start_time']));
+
+    if (CleanupEvent::isMultiDay($ev)) {
+        return CleanupEvent::dateRange($ev) . ', ' . $time;
+    }
+
     $day  = strtotime($ev['event_date']);
     $diff = (int) floor(($day - strtotime('today')) / 86400);
     $label = match (true) {
@@ -22,19 +17,12 @@ $when = static function (array $ev): string {
         $diff === 1 => 'Tomorrow',
         default     => date('d M Y', $day),
     };
-    return $label . ', ' . date('g:i A', strtotime($ev['start_time']));
+    return $label . ', ' . $time;
 };
 
-/**
- * Who may start a campaign from this page. An organisation gets the real form;
- * a community member gets the proposal form; a guest is sent to sign in. A GN
- * officer and a blood bank can open neither route, so they get no button at all
- * - before the week 6 audit they were handed the community form and got a 403.
- */
 $createUrl = match (true) {
     !is_logged_in()             => '/login',
     role_is(ROLE_ORGANIZATION)  => '/org/cleanup/create',
-    role_is(ROLE_COMMUNITY)     => '/cleanup/create',
     default                     => null,
 };
 ?>
@@ -116,7 +104,11 @@ $createUrl = match (true) {
       <?php $hasJoined = in_array((int) $ev['id'], $joined, true); ?>
       <article class="cl-card">
         <div class="cl-card__media">
-          <?= icon('leaf') ?>
+          <?php if (!empty($ev['cover_image'])): ?>
+            <img src="<?= url('/cleanup/image/' . $ev['id']) ?>" alt="" loading="lazy">
+          <?php else: ?>
+            <?= icon('leaf') ?>
+          <?php endif; ?>
           <span class="cl-card__badge cl-status cl-status--<?= e(CleanupEvent::statusTone($ev['status'])) ?>">
             <?= e(CleanupEvent::statusLabel($ev['status'])) ?>
           </span>
@@ -135,11 +127,6 @@ $createUrl = match (true) {
         </div>
 
         <div class="cl-card__side">
-          <span class="cl-card__pct">
-            <?= e(CleanupEvent::fillPercent($ev)) ?>%
-            <small>Places filled</small>
-          </span>
-
           <?php if ($ev['status'] === EVENT_COMPLETED): ?>
             <a class="btn btn--outline" href="<?= url('/cleanup/' . $ev['id']) ?>">View Campaign</a>
           <?php elseif (!is_logged_in()): ?>
@@ -151,8 +138,6 @@ $createUrl = match (true) {
           <?php else: ?>
             <a class="btn btn--outline" href="<?= url('/cleanup/' . $ev['id']) ?>">View Campaign</a>
           <?php endif; ?>
-
-          <span class="cl-card__share"><?= icon('arrow-right') ?>Share</span>
         </div>
       </article>
     <?php endforeach; ?>
