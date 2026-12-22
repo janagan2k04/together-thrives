@@ -2,31 +2,16 @@
 namespace Controllers\Blood;
 
 use Core\Controller;
+use Core\Request;
 use Core\Session;
 use Models\Blood\BloodCampaign;
 use Models\Blood\CriticalRequest;
 use Models\Blood\ScreeningQuestion;
 use Models\District;
 use Models\Notification;
+use Services\Nic;
 use Services\ScreeningService;
 
-/**
- * The medical screening form every donor completes before joining a camp or
- * answering a critical request.
- *
- * The frozen schema splits this in two: `screening_questions` holds the
- * questionnaire with the answer that disqualifies, and `screening_responses`
- * stores the donor's answers as JSON plus a result of eligible / ineligible /
- * deferred.
- *
- * **The response row is the registration.** There is no separate join table, and
- * none is needed: a donor signs up for a camp by answering its questionnaire, so
- * submitting this form is what puts the camp on their My Registrations tab and
- * the donor on the organiser's list.
- *
- * The questions come from the database, not from a list in PHP, so a camp that
- * has added its own is asked - and scored on - all of them.
- */
 class ScreeningController extends Controller
 {
     private ScreeningService $screening;
@@ -35,8 +20,6 @@ class ScreeningController extends Controller
     {
         $this->screening = new ScreeningService();
     }
-
-    // ---------- a camp ----------
 
     public function show(string $id): void
     {
@@ -62,16 +45,16 @@ class ScreeningController extends Controller
 
         $this->notifyOrganiser((int) $camp['organizer_id'], $camp['title'], (int) $camp['id']);
 
+        if ($verdict['result'] === 'eligible') {
+            (new \Services\MessagingService())->joinGroup('blood', (int) $camp['id'], (int) auth()['id']);
+        }
+
         Session::flash('success', 'Screening complete - ' . lcfirst(
             \Models\Blood\ScreeningResponse::RESULTS[$verdict['result']]
         ) . '. ' . $verdict['reason']);
         $this->redirect('/blood/screening/submitted');
     }
 
-    /**
-     * The camp being screened for - and only an approved one, so a donor cannot
-     * register for a camp that is still waiting on an administrator.
-     */
     private function camp(string $id): array
     {
         $camp = (new BloodCampaign())->findDetail((int) $id);
@@ -80,8 +63,6 @@ class ScreeningController extends Controller
         }
         return $camp;
     }
-
-    // ---------- a critical request ----------
 
     public function showForRequest(string $id): void
     {
@@ -109,10 +90,6 @@ class ScreeningController extends Controller
         $this->redirect('/blood/screening/submitted');
     }
 
-    /**
-     * A donor may only answer the screening form for a request the public can
-     * see. One still in the administrator's queue is not a call for donors yet.
-     */
     private function publishedRequestOrFail(string $id): array
     {
         $request = (new CriticalRequest())->findDetail((int) $id);
@@ -129,8 +106,6 @@ class ScreeningController extends Controller
         $this->view('blood.screening-done', ['title' => 'Screening Form Submitted']);
     }
 
-    // ---------------------------------------------------------------
-
     private function render(string $context, string $forWhat, string $action, string $back, ?int $campaignId = null): void
     {
         $this->view('blood.screening', [
@@ -145,14 +120,6 @@ class ScreeningController extends Controller
         ]);
     }
 
-    /**
-     * Validate the personal section, then require an answer to every question -
-     * a half-filled medical form is worse than none, so a missing answer is an
-     * error rather than an assumed "no".
-     *
-     * The rules are built from the questionnaire the database holds, so adding a
-     * question makes it required without anything here changing.
-     */
     private function handle(array $link, ?int $campaignId = null): array
     {
         $questions = $this->screening->form($campaignId);
@@ -173,10 +140,20 @@ class ScreeningController extends Controller
 
         $data = $this->validate($rules);
 
+        $problem = Nic::problem($data['nic']);
+        if ($problem === null && Nic::birthYear($data['nic']) !== (int) substr($data['date_of_birth'], 0, 4)) {
+            $problem = 'This NIC gives a birth year of ' . Nic::birthYear($data['nic'])
+                     . ', which does not match the date of birth you entered.';
+        }
+        if ($problem !== null) {
+            Session::flashInput(Request::all(), ['nic' => [$problem]]);
+            Session::flash('error', 'Please correct the highlighted fields.');
+            $this->back();
+        }
+
         return $this->screening->record((int) auth()['id'], $link, $data, $campaignId);
     }
 
-    /** Tell the organiser a donor registered for their camp. */
     private function notifyOrganiser(int $organizerId, string $title, int $campaignId): void
     {
         (new Notification())->create([
@@ -188,10 +165,6 @@ class ScreeningController extends Controller
         ]);
     }
 
-    /**
-     * Tell the requester somebody answered - but only when the donor cleared the
-     * screening. An urgent appeal does not need a notification per deferral.
-     */
     private function notifyRequester(array $request, string $result): void
     {
         if ($result !== 'eligible') {
