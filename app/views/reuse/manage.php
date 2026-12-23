@@ -1,8 +1,4 @@
 <?php
-/**
- * The donor's own listings. No Figma frame exists for this screen, so it
- * follows the table pattern the admin screens already use.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $conditions = \Models\Reuse\ReuseItem::CONDITIONS;
@@ -94,10 +90,10 @@ $statuses   = \Models\Reuse\ReuseItem::STATUSES;
                     </button>
                   </form>
                 <?php else: ?>
-                  <a class="btn btn--outline btn--sm" href="<?= url('/my/reuse/' . $item['id'] . '/edit') ?>">Edit</a>
+                  <?php if (!$item['locked']): ?>
+                    <a class="btn btn--outline btn--sm" href="<?= url('/my/reuse/' . $item['id'] . '/edit') ?>">Edit</a>
+                  <?php endif; ?>
                   <?php if ($item['status'] !== ITEM_DONATED): ?>
-                    <?php /* A donated listing is a completed record - withdrawing it
-                             would overwrite that with "removed" and lose the count. */ ?>
                     <form method="post" action="<?= url('/my/reuse/' . $item['id']) ?>" class="inline">
                       <?= csrf_field() ?><?= method_field('DELETE') ?>
                       <button class="btn btn--danger btn--sm"

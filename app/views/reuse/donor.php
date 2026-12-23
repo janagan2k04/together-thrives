@@ -1,11 +1,4 @@
 <?php
-/**
- * "Reuse - Donor Public Profile" frame from UI/Reuse/Reuse.svg.
- *
- * The frame shows a rating, review list and handover rate. Those come from
- * `reuse_feedback`, which nobody has written to yet, so the review panel has a
- * real empty state rather than invented numbers.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $initials = mb_strtoupper(mb_substr($donor['full_name'], 0, 1));

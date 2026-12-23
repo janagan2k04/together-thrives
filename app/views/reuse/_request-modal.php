@@ -1,13 +1,6 @@
 <?php
-/**
- * "2 · Request item - GS letter (disaster-affected)" frame from
- * UI/Reuse/Reuse.svg. Rendered only for a signed-in non-owner who has not
- * already asked for this item - the server checks all of that again on POST.
- */
 $cover = $images[0] ?? null;
 
-// A rejected request bounces back to this page, so reopen the dialog rather
-// than flashing errors onto a form nobody can see.
 $reopen = has_error('reason') || has_error('gs_letter');
 ?>
 <div class="modal-backdrop" id="request-modal" <?= $reopen ? '' : 'hidden' ?>>
@@ -82,7 +75,6 @@ $reopen = has_error('reason') || has_error('gs_letter');
 </div>
 
 <script>
-  // Open and close the request dialog.
   (function () {
     var modal = document.getElementById('request-modal');
     if (!modal) return;
