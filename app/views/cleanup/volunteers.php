@@ -1,26 +1,11 @@
+<?php require_once APP_PATH . '/views/partials/reveal-contact.php'; ?>
 <?php
-/**
- * "Org - Registered Volunteers & Attendance" - frame 5 of Cleanup-Org.svg.
- *
- * Every row is a real `event_registrations` row joined with `attendance` and
- * `work_areas`. The row buttons differ by state, which is the whole point of the
- * screen: pending rows get Approve, confirmed-but-absent rows get Check In, and
- * rows already checked in get neither.
- *
- * The Figma's Team Leader column is not here: `work_areas.team_leader_id` is
- * nullable and no screen names one, so the column could only ever print a dash.
- *
- * One form wraps the table so the checkboxes, "Assign to Work Area" and "Mark
- * Selected as Checked In" all submit the same selection. The per-row Approve and
- * Check In buttons are their own small forms placed after it - a form cannot be
- * nested inside another, so they use the `form` attribute to stay outside it.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
-$ev    = $event;
-$notIn = max(0, (int) $ev['registered'] - (int) $ev['checked_in']);
+$ev       = $event;
+$notIn    = max(0, (int) $ev['registered'] - (int) $ev['checked_in']);
+$multiDay = \Models\Cleanup\CleanupEvent::isMultiDay($ev);
 
-/** Two letters for the avatar, from whatever the name gives us. */
 $initials = static function (string $name): string {
     $parts = preg_split('/\s+/', trim($name)) ?: [];
     $first = mb_substr($parts[0] ?? '', 0, 1);
@@ -125,6 +110,7 @@ $base = url('/org/cleanup/' . $ev['id'] . '/volunteers');
         <thead>
           <tr>
             <th></th><th>Volunteer</th><th>Contact</th><th>Skills</th>
+            <?php if ($multiDay): ?><th>Days</th><?php endif; ?>
             <th>Work Area</th><th>Check-in</th><th>Status</th><th></th>
           </tr>
         </thead>
@@ -141,8 +127,12 @@ $base = url('/org/cleanup/' . $ev['id'] . '/volunteers');
                   <span><strong><?= e($v['full_name']) ?></strong><small><?= e($v['city'] ?? '') ?></small></span>
                 </div>
               </td>
-              <td><?= e($v['phone'] ?? '-') ?></td>
+              <td><?= reveal_contact($v['phone'] ?? null) ?></td>
               <td><?= e($v['skills'] ?: '-') ?></td>
+              <?php if ($multiDay): ?>
+                <?php $vDays = \Models\Cleanup\EventRegistration::unpackDates($v['attend_dates'] ?? null); ?>
+                <td><?= e($vDays ? implode(', ', array_map(fn($d) => date('j M', strtotime($d)), $vDays)) : 'All days') ?></td>
+              <?php endif; ?>
               <td><?= e($v['work_area'] ?? 'Not assigned') ?></td>
               <td>
                 <?php if ($v['checked_in_at']): ?>
@@ -189,12 +179,6 @@ $base = url('/org/cleanup/' . $ev['id'] . '/volunteers');
           <?php endforeach; ?>
         </select>
 
-        <?php /*
-          Both buttons submit the same ticked rows. `formaction` is what lets one
-          form have two destinations - the alternative is a second set of
-          checkboxes kept in step with the first, which is a bug waiting to
-          happen.
-        */ ?>
         <button class="btn btn--outline" type="submit" form="vol-bulk"
                 formaction="<?= url('/org/cleanup/' . $ev['id'] . '/assign-area') ?>">
           Assign to Work Area
