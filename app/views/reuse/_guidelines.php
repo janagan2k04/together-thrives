@@ -1,21 +1,5 @@
 <?php
-/**
- * Right-hand column of the "Donate an Item" and "Edit Listing" frames.
- *
- * The Fair distribution note used to be one sentence about the cooldown. All
- * five rules are stated here now, because all five are enforced in code and a
- * donor whose recipient is turned away should be able to see why:
- *
- *   1, 2, 3 and 5  Services\ItemRequestService::blockedReason()
- *   4              Services\ItemRequestService::decideLetter(), which is what
- *                  makes the "verified disaster-affected" badge true rather
- *                  than "claimed, and attached a file"
- *
- * The two numbers are read from the constants that enforce them, so the copy
- * cannot drift away from the rule the way a typed "4 weeks" would.
- */
 $cooldownWeeks = \Models\Reuse\DistributionCooldown::WEEKS;
-$letterMonths  = \Services\ItemRequestService::LETTER_VALID_MONTHS;
 ?>
 <aside>
   <div class="guide-card">
@@ -41,14 +25,13 @@ $letterMonths  = \Services\ItemRequestService::LETTER_VALID_MONTHS;
           again until the cooldown ends, so the next household gets a turn.
         </li>
         <li>
-          <strong>Verified disaster-affected requests come first.</strong>
-          They are shown at the top of your queue and marked as verified.
+          <strong>Disaster-affected requests come first.</strong>
+          They are shown at the top of your queue.
         </li>
         <li>
-          <strong>That priority has to be proved, and it expires.</strong>
-          The requester attaches a Grama Niladhari letter, an administrator
-          checks it, and the approval lasts <?= e($letterMonths) ?> months.
-          Being disaster-affected is a circumstance, not a permanent status.
+          <strong>You read the proof and you choose.</strong>
+          A disaster-affected requester attaches a Grama Niladhari letter.
+          Open it from your request queue before you select a recipient.
         </li>
         <li>
           <strong>You cannot request your own listing</strong>, or one that is

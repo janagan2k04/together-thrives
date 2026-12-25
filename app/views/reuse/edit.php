@@ -1,8 +1,4 @@
 <?php
-/**
- * Edit Listing. No Figma frame exists for editing, so it reuses the
- * "Donate an Item" form partial with the listing loaded into it.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 ?>
 

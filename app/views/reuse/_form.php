@@ -1,12 +1,4 @@
 <?php
-/**
- * Shared by Donate an Item and Edit Listing - "Donate an Item" frame from
- * UI/Reuse/Reuse.svg. Expects $item (null when creating), $categories,
- * $cities, $conditions and $images.
- *
- * old() wins over the stored row, so a rejected submission comes back with
- * what the donor typed rather than what is in the database.
- */
 $isEdit  = $item !== null;
 $images  = $images ?? [];
 $value   = function (string $field, string $default = '') use ($item) {
@@ -90,7 +82,7 @@ $value   = function (string $field, string $default = '') use ($item) {
       <?= icon('upload-cloud') ?>
       <p class="photo-drop__text">Drag photos here or <b>click to browse</b></p>
       <p class="photo-drop__hint">PNG or JPG · up to <?= \Services\ReuseService::MAX_PHOTOS ?> images · max 5MB each</p>
-      <input type="file" id="photos" name="photos[]" accept="image/png,image/jpeg,image/webp" multiple>
+      <input type="file" id="photos" name="photos[]" accept="image/png,image/jpeg" multiple>
     </label>
     <span class="field__error"><?= error_for('photos') ?></span>
   </div>

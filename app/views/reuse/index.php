@@ -1,14 +1,10 @@
 <?php
-/** "Reuse" browse frame from UI/Reuse/Reuse.svg. Open to guests. */
 require_once APP_PATH . '/views/partials/icons.php';
 
-// The design splits the first row out as "Recently Added Items". That heading
-// only makes sense on an unfiltered first page sorted newest-first.
 $isDefaultView = $page === 1 && empty($filters['sort']) && count($filters) === 0;
 $recent        = $isDefaultView ? array_slice($items, 0, 4) : [];
 $rest          = $isDefaultView ? array_slice($items, 4)    : $items;
 
-/** Keep the current filters when only one of them changes. */
 $queryWith = function (array $overrides) use ($filters): string {
     $params = array_filter(array_merge($filters, $overrides), fn($v) => $v !== '' && $v !== null);
     return $params ? '?' . http_build_query($params) : '';
@@ -69,11 +65,7 @@ $queryWith = function (array $overrides) use ($filters): string {
       <option value="oldest"   <?= ($filters['sort'] ?? '') === 'oldest'   ? 'selected' : '' ?>>Oldest first</option>
       <option value="category" <?= ($filters['sort'] ?? '') === 'category' ? 'selected' : '' ?>>Category A-Z</option>
     </select>
-
-    <button class="btn btn--outline" type="submit">Filters</button>
-    <?php if ($filters): ?>
-      <a class="btn btn--ghost" href="<?= url('/reuse') ?>">Clear</a>
-    <?php endif; ?>
+    <a class="btn btn--outline" href="<?= url('/reuse') ?>">Clear</a>
   </form>
 
   <?php if (!$items): ?>

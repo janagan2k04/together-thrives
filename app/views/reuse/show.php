@@ -1,5 +1,4 @@
 <?php
-/** "1 · Item detail" frame from UI/Reuse/Reuse.svg. Open to guests. */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $conditions   = \Models\Reuse\ReuseItem::CONDITIONS;
@@ -71,7 +70,9 @@ $initials  = mb_strtoupper(mb_substr($item['donor_name'], 0, 1));
       <div class="item-cta">
         <?php if ($isOwner): ?>
           <div class="row-actions">
-            <a class="btn btn--outline" href="<?= url('/my/reuse/' . $item['id'] . '/edit') ?>">Edit listing</a>
+            <?php if (!$locked): ?>
+              <a class="btn btn--outline" href="<?= url('/my/reuse/' . $item['id'] . '/edit') ?>">Edit listing</a>
+            <?php endif; ?>
             <a class="btn btn--primary" href="<?= url('/my/reuse/' . $item['id'] . '/requests') ?>">
               View requests
             </a>
@@ -91,8 +92,6 @@ $initials  = mb_strtoupper(mb_substr($item['donor_name'], 0, 1));
             </div>
           </div>
 
-          <?php /* The requester's half of the handover. The donor has the same
-                    pair on their own request queue - either side may close it. */ ?>
           <div class="row-actions" style="margin-top:var(--s-4)">
             <a class="btn btn--outline" href="<?= url('/reuse/requests/' . $myRequest['id'] . '/messages') ?>">
               Message the donor
@@ -125,7 +124,7 @@ $initials  = mb_strtoupper(mb_substr($item['donor_name'], 0, 1));
           <p class="item-cta__note"><?= icon('help-circle') ?> This item is no longer open to requests.</p>
 
         <?php else: ?>
-          <p class="item-cta__hint">Disaster-affected? You can attach your GS letter in the next step.</p>
+          <p class="item-cta__hint">Disaster-affected? Have your GS letter ready - you attach it in the next step.</p>
           <button class="btn btn--primary btn--lg btn--block" data-open-request>
             Request this item
           </button>
@@ -166,8 +165,6 @@ $initials  = mb_strtoupper(mb_substr($item['donor_name'], 0, 1));
     <h2 class="reuse-section">Similar items</h2>
     <div class="item-grid">
       <?php
-        // _card.php reads $item, so park this page's listing and put it back -
-        // the request modal below still needs it.
         $listing = $item;
         foreach ($similar as $item) {
             require APP_PATH . '/views/reuse/_card.php';
@@ -183,7 +180,6 @@ $initials  = mb_strtoupper(mb_substr($item['donor_name'], 0, 1));
 <?php endif; ?>
 
 <script>
-  // Gallery: clicking a thumbnail swaps the main photo.
   document.querySelectorAll('[data-photo]').forEach(function (thumb) {
     thumb.addEventListener('click', function () {
       var main = document.getElementById('item-photo');

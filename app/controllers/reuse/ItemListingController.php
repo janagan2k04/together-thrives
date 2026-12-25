@@ -14,12 +14,6 @@ use Models\Reuse\ReuseItem;
 use Models\User;
 use Services\ReuseService;
 
-/**
- * MEMBER 4 - Reuse Item Listings. Full CRUD on `reuse_items`.
- *
- * /reuse and /reuse/{id} are open to guests; everything under /my/reuse is the
- * donor's own workspace and every write checks ownership before it runs.
- */
 class ItemListingController extends Controller
 {
     private ReuseItem    $items;
@@ -36,8 +30,6 @@ class ItemListingController extends Controller
         $this->cities     = new City();
         $this->service    = new ReuseService();
     }
-
-    // ---------- READ (public list) ----------
 
     public function index(): void
     {
@@ -66,8 +58,6 @@ class ItemListingController extends Controller
         ], $this->publicLayout());
     }
 
-    // ---------- READ (donor's own list) ----------
-
     public function manage(): void
     {
         $donorId = (int) auth()['id'];
@@ -79,12 +69,8 @@ class ItemListingController extends Controller
         ]);
     }
 
-    // ---------- READ (public detail) ----------
-
     public function show(string $id): void
     {
-        // Loaded including withdrawn rows so the donor can still open their own
-        // listing from My Listings; everyone else is turned away just below.
         $item = $this->items->findDetail((int) $id, true);
         if (!$item) {
             $this->abort(404, 'That listing is no longer available.');
@@ -94,9 +80,6 @@ class ItemListingController extends Controller
             || !in_array($item['status'], ReuseItem::PUBLIC_STATUSES, true);
 
         if ($private && !$this->ownsItem((int) $item['donor_id'])) {
-            // A listing awaiting approval, turned down, or withdrawn is the
-            // donor's own business. 404 rather than 403 - a stranger should not
-            // learn that the id exists at all.
             $this->abort(404, 'That listing is no longer available.');
         }
 
@@ -109,12 +92,10 @@ class ItemListingController extends Controller
                 ? (new ItemRequest())->forRequester((int) $item['id'], (int) auth()['id'])
                 : null,
             'isOwner'  => $this->ownsItem((int) $item['donor_id']),
+            'locked'   => $this->items->isLocked((int) $item['id']),
         ], $this->publicLayout());
     }
 
-    // ---------- READ (public donor profile) ----------
-
-    /** "Reuse - Donor Public Profile" frame. Open to guests. */
     public function donor(string $id): void
     {
         $donor = (new User())->find((int) $id);
@@ -133,8 +114,6 @@ class ItemListingController extends Controller
             'rating'   => $feedback->summaryFor((int) $donor['id']),
         ], $this->publicLayout());
     }
-
-    // ---------- CREATE ----------
 
     public function create(): void
     {
@@ -156,8 +135,6 @@ class ItemListingController extends Controller
         try {
             $id = $this->service->create((int) auth()['id'], $data, $photos);
         } catch (\RuntimeException $e) {
-            // Upload problems are the donor's to fix - show the message rather
-            // than a 500, and keep everything they typed.
             $this->bounce(['photos' => [$e->getMessage()]], $data);
         }
 
@@ -166,11 +143,10 @@ class ItemListingController extends Controller
         $this->redirect('/reuse/' . $id);
     }
 
-    // ---------- UPDATE ----------
-
     public function edit(string $id): void
     {
         $item = $this->ownedOrFail((int) $id, true);
+        $this->editableOrFail($item);
 
         $this->view('reuse.edit', [
             'title'  => 'Edit Listing',
@@ -182,13 +158,12 @@ class ItemListingController extends Controller
     public function update(string $id): void
     {
         $item = $this->ownedOrFail((int) $id, true);
+        $this->editableOrFail($item);
         $data = $this->validate($this->rules());
 
         $photos = ReuseService::normalizeFiles($_FILES['photos'] ?? null);
         $remove = array_map('intval', (array) Request::post('remove_images', []));
 
-        // Refusing to strip the last photo keeps every listing showing a card
-        // image, which is what the browse grid in the design assumes.
         $keeping = count($this->images->forItem((int) $item['id'])) - count($remove) + count($photos);
         if ($keeping < 1) {
             $this->bounce(['photos' => ['A listing needs at least one photo.']], $data);
@@ -206,18 +181,10 @@ class ItemListingController extends Controller
         $this->redirect('/my/reuse');
     }
 
-    // ---------- DELETE ----------
-
-    /**
-     * Withdraw, not erase. The row is soft deleted and marked removed so the
-     * donor's history and any requests attached to it survive.
-     */
     public function destroy(string $id): void
     {
         $item = $this->ownedOrFail((int) $id);
 
-        // The button is hidden for a completed donation; refuse it here too,
-        // or a replayed form would overwrite that outcome with "removed".
         if ($item['status'] === ITEM_DONATED) {
             Session::flash('error', 'A completed donation cannot be withdrawn.');
             $this->redirect('/my/reuse');
@@ -229,10 +196,6 @@ class ItemListingController extends Controller
         $this->redirect('/my/reuse');
     }
 
-    /**
-     * Put a withdrawn listing back. The counterpart of a soft delete - without
-     * it, "withdraw" would be indistinguishable from erasing the row.
-     */
     public function relist(string $id): void
     {
         $item = $this->ownedOrFail((int) $id, true);
@@ -249,16 +212,6 @@ class ItemListingController extends Controller
         $this->redirect('/my/reuse');
     }
 
-    // ---------- item photos ----------
-
-    /**
-     * Uploads live outside the web root, and the generic /file/{path} route
-     * cannot match a two-segment stored path (the router compiles {param} to
-     * [^/]+). Photos are therefore addressed by their row id.
-     *
-     * A listing is public, so its photos are public - except once it has been
-     * withdrawn, when only the donor and an administrator may still see them.
-     */
     public function image(string $id): void
     {
         $image = $this->images->withItem((int) $id);
@@ -274,17 +227,6 @@ class ItemListingController extends Controller
         (new FileController())->stream($image['file_path']);
     }
 
-    // ---------- form plumbing ----------
-
-    /**
-     * Category and city are foreign keys, so an id that does not exist would
-     * come back as a database error. Validating against the real id lists turns
-     * that into an ordinary field error instead.
-     *
-     * "Availability Period" is on the Figma form but has no column in the
-     * frozen schema, so it is not collected - see WEEK1-CHECKLIST.md for the
-     * other fields dropped the same way.
-     */
     private function rules(): array
     {
         $categoryIds = implode(',', array_column($this->categories->listAll(), 'id'));
@@ -310,10 +252,6 @@ class ItemListingController extends Controller
         ];
     }
 
-    /**
-     * Send the donor back to the form with an error the Validator cannot
-     * produce - a rejected upload, mostly - without losing what they typed.
-     */
     private function bounce(array $errors, array $data): never
     {
         Session::flashInput($data, $errors);
@@ -321,13 +259,6 @@ class ItemListingController extends Controller
         $this->back();
     }
 
-    // ---------- guards ----------
-
-    /**
-     * Load a listing the caller is allowed to change. Never trust the id in
-     * the URL: it is the only thing standing between one donor and another
-     * donor's listings.
-     */
     private function ownedOrFail(int $id, bool $includeWithdrawn = false): array
     {
         $item = $includeWithdrawn ? $this->items->findAny($id) : $this->items->find($id);
@@ -340,18 +271,20 @@ class ItemListingController extends Controller
         return $item;
     }
 
-    /** True when the signed-in account is the donor, or an administrator. */
+    private function editableOrFail(array $item): void
+    {
+        if ($this->items->isLocked((int) $item['id'])) {
+            Session::flash('error', 'Someone has already requested this item, so the listing can no longer be edited.');
+            $this->redirect('/my/reuse');
+        }
+    }
+
     private function ownsItem(int $donorId): bool
     {
         return is_logged_in()
             && ((int) auth()['id'] === $donorId || role_is(ROLE_ADMIN));
     }
 
-    /**
-     * Guests get the public shell. `layouts/app` builds a sidebar and a user
-     * chip from Auth::user(), so rendering it signed-out would print an empty
-     * account menu and a Sign out button.
-     */
     private function publicLayout(): string
     {
         return is_logged_in() ? 'app' : 'guest';
