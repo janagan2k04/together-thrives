@@ -11,26 +11,6 @@ use Models\Cleanup\WorkArea;
 use Models\Notification;
 use Models\Organization;
 
-/**
- * "Registered Volunteers & Attendance" - the organiser's check-in screen.
- *
- * Every row is `event_registrations` joined with `attendance` and `work_areas`.
- * The campaign is ownership-checked the same way every other organiser screen
- * is: this lists who is coming to your event, so the id in the URL is never
- * trusted - and neither is the registration id in the form, which is checked
- * back to this campaign before any write.
- *
- * Four writes live here:
- *
- *   approve      pending -> confirmed. Only a confirmed volunteer can be
- *                checked in, which is why they are two buttons.
- *   checkIn      writes the `attendance` row. Accepts several ids at once, so
- *                one button serves the row action and "Mark Selected".
- *   storeArea    creates a zone on this campaign.
- *   assignArea   puts confirmed volunteers in a zone.
- *
- * Nothing writes `checked_out_at` - see Models\Cleanup\Attendance.
- */
 class AttendanceController extends Controller
 {
     private CleanupEvent $events;
@@ -65,9 +45,6 @@ class AttendanceController extends Controller
         ]);
     }
 
-    // ---------- writes ----------
-
-    /** pending -> confirmed, and tell the volunteer they are in. */
     public function approve(string $id, string $registrationId): void
     {
         $event = $this->ownedOrFail($id);
@@ -80,8 +57,6 @@ class AttendanceController extends Controller
 
         $this->registrations->update((int) $row['id'], ['status' => 'confirmed']);
 
-        // A confirmed volunteer joins the campaign's group chat, when the
-        // organiser left it on (FULL-SYSTEM-PLAN Phase 3, 2026-10).
         (new \Services\MessagingService())->joinGroup('cleanup', (int) $event['id'], (int) $row['user_id']);
 
         (new Notification())->create([
@@ -96,14 +71,6 @@ class AttendanceController extends Controller
         $this->redirect('/org/cleanup/' . $event['id'] . '/volunteers');
     }
 
-    /**
-     * Check one or many volunteers in.
-     *
-     * The row button posts a single id and "Mark Selected as Checked In" posts
-     * the ticked ones, so both use this. A registration that is not confirmed is
-     * skipped rather than refused - selecting a whole page and pressing the
-     * button should not fail because one row was still pending.
-     */
     public function checkIn(string $id): void
     {
         $event = $this->ownedOrFail($id);
@@ -138,7 +105,6 @@ class AttendanceController extends Controller
         $this->redirect('/org/cleanup/' . $event['id'] . '/volunteers');
     }
 
-    /** Create a zone on this campaign. */
     public function storeArea(string $id): void
     {
         $event = $this->ownedOrFail($id);
@@ -154,12 +120,6 @@ class AttendanceController extends Controller
         $this->redirect('/org/cleanup/' . $event['id'] . '/volunteers');
     }
 
-    /**
-     * Put the selected volunteers in a zone.
-     *
-     * An empty `work_area_id` clears the assignment, which is the only way back
-     * to "Not assigned" once a volunteer has been placed.
-     */
     public function assignArea(string $id): void
     {
         $event  = $this->ownedOrFail($id);
@@ -191,9 +151,6 @@ class AttendanceController extends Controller
         $this->redirect('/org/cleanup/' . $event['id'] . '/volunteers');
     }
 
-    // ---------- guards ----------
-
-    /** Loads cancelled campaigns too - the organiser keeps their own history. */
     private function ownedOrFail(string $id): array
     {
         $event = $this->events->findDetail((int) $id, true);
@@ -211,7 +168,6 @@ class AttendanceController extends Controller
         return $event;
     }
 
-    /** The id in the form is never trusted either - it must be on this campaign. */
     private function registrationOrFail(int $registrationId, int $eventId): array
     {
         $row = $this->registrations->findWithEvent($registrationId);
