@@ -2,33 +2,18 @@
 namespace Controllers;
 
 use Core\Controller;
+use Core\FileUploader;
 use Core\Request;
 use Core\Session;
 use Models\City;
 use Models\DisasterReport;
+use Models\DisasterReportPhoto;
 use Models\District;
+use Services\Audit;
+use Services\DengueAlertService;
 
-/**
- * Disaster reporting - the Grama Niladhari's screens, and the administrator's.
- *
- * Both roles file a report here as of 2026-09-13. The officer's list shows what
- * their own division filed; the administrator's shows every report with the
- * officer who filed it.
- *
- * `disaster_reports` is in the frozen schema and a verified report is what
- * unlocks a donation request or a cleanup campaign. Until 2026-08-27 all three
- * screens drew Services\SampleData and the create form ended with "Report
- * validated ... nothing was saved", which left the GN dashboard counting a
- * table nobody wrote. Reports are real rows now: filed pending, listed back to
- * the officer who filed them, and read on the detail screen.
- *
- * `city_id` is the district - `cities` has held one row per district since the
- * same date - so the district the form asks for is translated by
- * City::forDistrict() before it is stored.
- */
 class GnDisasterController extends Controller
 {
-    /** Values allowed by the disaster_type ENUM, labelled as the Figma labels them. */
     public const TYPES = [
         'flood'     => 'Flood',
         'landslide' => 'Landslide',
@@ -54,8 +39,6 @@ class GnDisasterController extends Controller
             'severity' => (string) Request::get('severity', ''),
         ], fn($v) => $v !== '');
 
-        // An administrator reads every officer's report; an officer reads their
-        // own. Same screen, one extra column.
         $mine = !role_is(ROLE_ADMIN);
 
         $this->view('gn.disasters.index', [
@@ -88,7 +71,7 @@ class GnDisasterController extends Controller
         $data = $this->validate([
             'disaster_type' => 'required|in:' . implode(',', array_keys(self::TYPES)),
             'title'         => 'required|max:160',
-            'occurred_at'   => 'required',
+            'occurred_at'   => 'required|date',
             'description'   => 'required|max:2000',
             'district_id'   => 'required|integer|in:' . $districtIds,
             'gn_division'   => 'required|max:120',
@@ -96,17 +79,36 @@ class GnDisasterController extends Controller
             'contact_phone' => 'required|phone_lk',
         ]);
 
-        // The district is validated against the real id list above, so this
-        // cannot come back null - but a missing city row would be a foreign key
-        // error rather than a field error, so it is checked all the same.
+        if (strtotime($data['occurred_at']) > time()) {
+            Session::flashInput($data, ['occurred_at' => ['The date and time cannot be in the future.']]);
+            Session::flash('error', 'Please correct the highlighted fields.');
+            $this->back();
+        }
+
         $cityId = (new City())->forDistrict((int) $data['district_id']);
         if (!$cityId) {
             Session::flashInput($data, ['district_id' => ['That district is not available.']]);
             $this->back();
         }
 
-        // `location` is the one free-text place the table stores. The form
-        // collects a GN division and an optional landmark; both belong in it.
+        $files = DengueAlertService::normalizeFiles($_FILES['photos'] ?? null);
+        $paths = [];
+        try {
+            if (count($files) > DisasterReportPhoto::MAX_PHOTOS) {
+                throw new \RuntimeException('You can upload at most ' . DisasterReportPhoto::MAX_PHOTOS . ' photos.');
+            }
+            foreach ($files as $file) {
+                $paths[] = FileUploader::store($file, 'disasters', ['jpg', 'png'], 5);
+            }
+        } catch (\RuntimeException $e) {
+            foreach ($paths as $path) {
+                FileUploader::delete($path);
+            }
+            Session::flashInput($data, ['photos' => [$e->getMessage()]]);
+            Session::flash('error', 'Please correct the highlighted fields.');
+            $this->back();
+        }
+
         $landmark = trim((string) Request::post('landmark', ''));
         $location = $landmark !== ''
             ? $data['gn_division'] . ' - ' . $landmark
@@ -123,6 +125,13 @@ class GnDisasterController extends Controller
             'status'        => MOD_PENDING,
         ]);
 
+        $photos = new DisasterReportPhoto();
+        foreach ($paths as $path) {
+            $photos->create(['report_id' => (int) $id, 'file_path' => $path]);
+        }
+
+        Audit::record("Disaster report {$id} filed by user " . (int) auth()['id'], 'disaster_reports', (int) $id);
+
         Session::flash('success', 'Disaster report filed. An administrator verifies it before it is acted on.');
         $this->redirect('/gn/disasters/' . $id);
     }
@@ -134,7 +143,6 @@ class GnDisasterController extends Controller
             $this->abort(404, 'Disaster report not found.');
         }
 
-        // A report is the filing officer's own record. Never trust the URL id.
         if ((int) $report['reporter_id'] !== (int) auth()['id'] && !role_is(ROLE_ADMIN)) {
             $this->abort(403, 'You can only open your own reports.');
         }
@@ -145,6 +153,20 @@ class GnDisasterController extends Controller
             'types'      => self::TYPES,
             'severities' => self::SEVERITIES,
             'statuses'   => DisasterReport::STATUSES,
+            'photos'     => (new DisasterReportPhoto())->forReport((int) $report['id']),
         ]);
+    }
+
+    public function photo(string $id): void
+    {
+        $photo = (new DisasterReportPhoto())->withReporter((int) $id);
+        if (!$photo) {
+            $this->abort(404);
+        }
+        if ((int) $photo['reporter_id'] !== (int) auth()['id'] && !role_is(ROLE_ADMIN)) {
+            $this->abort(403, 'You can only view photographs of your own reports.');
+        }
+
+        (new FileController())->stream($photo['file_path']);
     }
 }
