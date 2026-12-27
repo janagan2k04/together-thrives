@@ -1,16 +1,4 @@
 <?php
-/**
- * "GN - Disaster Report Details" - description, timeline, and the side rail.
- *
- * Real `disaster_reports` row since 2026-08-27. The Evidence panel is gone with
- * the sample data: `disaster_report_photos` exists but the create form's upload
- * has no writer, so the panel could only ever have listed four filenames that
- * were not there.
- *
- * Affected families and people displaced went the same way - the Figma asks for
- * both and the frozen table has no column for either, so they are collected on
- * the form and not claimed back here.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $verified = $report['status'] === MOD_APPROVED;
@@ -55,6 +43,21 @@ $label    = $statuses[$report['status']] ?? ucfirst($report['status']);
       </div>
     </section>
 
+    <?php if ($photos): ?>
+      <section class="panel">
+        <div class="panel__head"><?= icon('eye') ?><h2>Evidence</h2><small><?= count($photos) ?> photo<?= count($photos) === 1 ? '' : 's' ?></small></div>
+        <div class="panel__body">
+          <div class="review-photos">
+            <?php foreach ($photos as $ph): ?>
+              <a href="<?= url('/gn/disasters/photo/' . $ph['id']) ?>" target="_blank" rel="noopener">
+                <img src="<?= url('/gn/disasters/photo/' . $ph['id']) ?>" alt="Photograph filed with this report">
+              </a>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      </section>
+    <?php endif; ?>
+
     <section class="panel">
       <div class="panel__head"><?= icon('clipboard') ?><h2>Verification Timeline</h2></div>
       <div class="panel__body">
@@ -65,7 +68,7 @@ $label    = $statuses[$report['status']] ?? ucfirst($report['status']);
           </li>
           <li class="<?= $pending ? 'is-current' : 'is-done' ?>">
             <strong>Evidence check</strong><small><?= $pending ? 'In progress' : 'Complete' ?></small>
-            <p>An administrator reviews the description and severity.</p>
+            <p>An administrator reviews the description, severity and photographs.</p>
           </li>
           <li class="<?= $verified ? 'is-done' : '' ?>">
             <strong>Decision</strong>
