@@ -4,19 +4,6 @@ namespace Models\Donation;
 use Core\Database;
 use Core\Model;
 
-/**
- * Money given to one fund request.
- *
- * The row is created `pending` and moves to `paid` when the gateway comes back,
- * so a donation that never completes leaves a trace rather than vanishing. Only
- * `paid` rows are counted anywhere - the donor wall, the progress bar and the
- * donor's own total all filter on it.
- *
- * `donor_id` is nullable because the schema allows an unauthenticated gift; the
- * checkout requires a signed-in donor, so it is always set today. `is_anonymous`
- * hides the name on the public wall without losing who gave, which is what the
- * requester's receipt still needs.
- */
 class FundDonation extends Model
 {
     protected string $table = 'fund_donations';
@@ -24,13 +11,6 @@ class FundDonation extends Model
         'request_id', 'donor_id', 'amount', 'fee', 'is_anonymous', 'status',
     ];
 
-    /**
-     * The donor wall on a fund request - paid gifts only, newest first.
-     *
-     * An anonymous gift keeps its amount and loses its name. That is the whole
-     * promise the checkbox makes, so it is kept here rather than left to the
-     * view to remember.
-     */
     public function wallFor(int $requestId, int $limit = 20): array
     {
         return Database::all(
@@ -45,7 +25,6 @@ class FundDonation extends Model
         );
     }
 
-    /** Everything this donor has given, newest first, with the request. */
     public function forDonor(int $donorId): array
     {
         return Database::all(
@@ -62,7 +41,6 @@ class FundDonation extends Model
         );
     }
 
-    /** Total this donor has actually paid, across every request. */
     public function totalFor(int $donorId): float
     {
         return (float) Database::value(
@@ -72,7 +50,6 @@ class FundDonation extends Model
         );
     }
 
-    /** Paid gifts to one request - the "N donors" figure beside the bar. */
     public function countFor(int $requestId): int
     {
         return (int) Database::value(
@@ -82,11 +59,6 @@ class FundDonation extends Model
         );
     }
 
-    /**
-     * The donation behind one receipt, with everything the sheet prints.
-     *
-     * Scoped to the donor, so a receipt cannot be read by guessing an id.
-     */
     public function receiptFor(int $id, int $donorId): ?array
     {
         return Database::one(
