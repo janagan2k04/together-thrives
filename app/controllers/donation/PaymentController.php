@@ -9,20 +9,6 @@ use Models\Donation\FundDonation;
 use Models\Donation\Payment;
 use Services\PaymentService;
 
-/**
- * The sandbox fund checkout and its receipt - frames 4 and 5 of
- * Donation-User.svg.
- *
- * `payments.gateway` is `payhere_sandbox`: no card details are collected - the
- * four card inputs on the checkout form deliberately have no `name` attribute -
- * and no money moves. Everything else is real. Paying writes `fund_donations`,
- * writes `payments`, moves `donation_requests.collected_amount` and notifies the
- * requester, all in one transaction; see Services\PaymentService.
- *
- * The receipt is addressed by the donation, not the request: a donor who gives
- * twice has two receipts, and the second must not overwrite the first. Each is
- * scoped to its donor, so a receipt cannot be read by guessing an id.
- */
 class PaymentController extends Controller
 {
     private PaymentService $payments;
@@ -32,7 +18,6 @@ class PaymentController extends Controller
         $this->payments = new PaymentService();
     }
 
-    /** The checkout form. `?amount=` preselects one of the amount pills. */
     public function checkout(string $id): void
     {
         $request = $this->fundRequestOrFail($id);
@@ -49,10 +34,6 @@ class PaymentController extends Controller
         ]);
     }
 
-    /**
-     * The Pay button. Validates the amount and the donor's own details; the card
-     * fields are not posted and so are not validated.
-     */
     public function pay(string $id): void
     {
         $request = $this->fundRequestOrFail($id);
@@ -82,7 +63,6 @@ class PaymentController extends Controller
         $this->redirect('/donations/receipt/' . $donationId);
     }
 
-    /** The receipt for one donation. */
     public function receipt(string $id): void
     {
         $row = (new FundDonation())->receiptFor((int) $id, (int) auth()['id']);
@@ -114,14 +94,6 @@ class PaymentController extends Controller
         ]);
     }
 
-    /**
-     * Only a fund request has a checkout. Asking to pay money into an item
-     * request is a 404 rather than a redirect, because the URL is wrong rather
-     * than the state.
-     *
-     * Only an approved request takes money - one still waiting on an
-     * administrator has no business accepting a payment.
-     */
     private function fundRequestOrFail(string $id): array
     {
         $request = (new DonationRequest())->findDetail((int) $id);
@@ -131,6 +103,11 @@ class PaymentController extends Controller
 
         if ($request['request_type'] !== 'funds') {
             $this->abort(404, 'This request does not take monetary donations.');
+        }
+
+        if ($request['status'] !== REQUEST_OPEN) {
+            Session::flash('error', 'This request has closed and is no longer taking donations.');
+            $this->redirect('/donations/' . $request['id']);
         }
 
         return $request;
