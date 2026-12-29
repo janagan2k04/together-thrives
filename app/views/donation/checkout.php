@@ -1,22 +1,11 @@
 <?php
-/**
- * "Donation - Fund Payment Checkout" - frame 4 of Donation-User.svg.
- *
- * Sandbox only. `payments.gateway` defaults to `payhere_sandbox` in the frozen
- * schema, so this screen is the sandbox checkout in weeks 4-5 too - the
- * difference then is that a `fund_donations` row is written first and the
- * gateway callback settles it. Week 3 validates and redirects to the receipt.
- *
- * Card fields are deliberately not named after anything storable: no card
- * number, expiry or CVV ever reaches the database, in week 3 or later.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 use Models\Donation\DonationRequest;
-
+use Services\PaymentService;
 
 $r     = $request;
-$fee   = 125;
+$fee   = PaymentService::feeOn((float) $amount);
 $total = $amount + $fee;
 ?>
 
@@ -56,11 +45,6 @@ $total = $amount + $fee;
                    value="<?= old('amount', (string) $amount) ?>">
             <span class="field__error"><?= error_for('amount') ?></span>
           </div>
-
-          <label class="don-check">
-            <input type="checkbox" name="cover_fee" value="1" checked>
-            Add LKR <?= e($fee) ?> to cover the payment gateway transaction fee
-          </label>
         </div>
       </section>
 
@@ -71,30 +55,22 @@ $total = $amount + $fee;
             <div class="field <?= has_error('full_name') ? 'field--invalid' : '' ?>">
               <label class="field__label" for="full_name">Full Name *</label>
               <input class="field__input" id="full_name" name="full_name"
-                     placeholder="Janindu Perera" value="<?= old('full_name') ?>">
+                     placeholder="Full Name" value="<?= old('full_name') ?>">
               <span class="field__error"><?= error_for('full_name') ?></span>
             </div>
             <div class="field <?= has_error('email') ? 'field--invalid' : '' ?>">
               <label class="field__label" for="email">Email Address *</label>
               <input class="field__input" id="email" name="email" type="email"
-                     placeholder="nimal.perera@gmail.com" value="<?= old('email') ?>">
+                     placeholder="Enter your email address" value="<?= old('email') ?>">
               <span class="field__error"><?= error_for('email') ?></span>
             </div>
           </div>
 
-          <div class="field-row">
-            <div class="field <?= has_error('phone') ? 'field--invalid' : '' ?>">
-              <label class="field__label" for="phone">Phone Number *</label>
-              <input class="field__input" id="phone" name="phone"
-                     placeholder="071 234 5678" value="<?= old('phone') ?>">
-              <span class="field__error"><?= error_for('phone') ?></span>
-            </div>
-            <div class="field">
-              <label class="field__label" for="nic">NIC Number (optional)</label>
-              <input class="field__input" id="nic" name="nic"
-                     placeholder="199012345678" value="<?= old('nic') ?>">
-              <span class="field__hint">Kept for the donor's own receipt only - no column stores it.</span>
-            </div>
+          <div class="field <?= has_error('phone') ? 'field--invalid' : '' ?>">
+            <label class="field__label" for="phone">Phone Number *</label>
+            <input class="field__input" id="phone" name="phone"
+                   placeholder="071 234 5678" value="<?= old('phone') ?>">
+            <span class="field__error"><?= error_for('phone') ?></span>
           </div>
 
           <label class="don-check">
@@ -108,11 +84,8 @@ $total = $amount + $fee;
         <div class="panel__head"><?= icon('lock') ?><h2>Payment Method</h2></div>
         <div class="panel__body">
           <div class="don-methods">
-            <?php foreach (DonationRequest::PAY_METHODS as $i => $method): ?>
-              <label>
-                <input type="radio" name="method" value="<?= e($method) ?>" <?= $i === 0 ? 'checked' : '' ?>>
-                <span><?= e($method) ?></span>
-              </label>
+            <?php foreach (DonationRequest::PAY_METHODS as $method): ?>
+              <span class="don-methods__one"><?= icon('credit-card') ?><?= e($method) ?></span>
             <?php endforeach; ?>
           </div>
 
@@ -125,7 +98,7 @@ $total = $amount + $fee;
           <div class="field-row">
             <div class="field">
               <label class="field__label" for="card_name">Name on Card</label>
-              <input class="field__input" id="card_name" placeholder="NIMAL PERERA" autocomplete="off">
+              <input class="field__input" id="card_name" placeholder="Full Name" autocomplete="off">
             </div>
             <div class="field">
               <label class="field__label" for="card_exp">Expiry Date</label>
@@ -139,8 +112,7 @@ $total = $amount + $fee;
 
           <p class="don-note">
             <?= icon('lock') ?>Payments are processed through the PayHere sandbox gateway over an
-            encrypted connection. TogetherThrives never stores your card details - these four
-            fields have no <code>name</code> attribute, so they are not even posted.
+            encrypted connection. TogetherThrives never stores your card details.
           </p>
         </div>
       </section>
@@ -151,10 +123,10 @@ $total = $amount + $fee;
         <div class="panel__head"><?= icon('file-text') ?><h2>Summary</h2></div>
         <div class="panel__body">
           <div class="don-money">
-            <div class="don-money__row"><span>Donation amount</span><b>LKR <?= e(number_format($amount)) ?></b></div>
-            <div class="don-money__row"><span>Transaction fee</span><b>LKR <?= e(number_format($fee)) ?></b></div>
+            <div class="don-money__row"><span>Donation amount</span><b>LKR <?= e(number_format($amount, 2)) ?></b></div>
+            <div class="don-money__row"><span>Transaction fee</span><b>LKR <?= e(number_format($fee, 2)) ?></b></div>
             <div class="don-money__row don-money__row--total">
-              <span>Total to pay</span><b>LKR <?= e(number_format($total)) ?></b>
+              <span>Total to pay</span><b>LKR <?= e(number_format($total, 2)) ?></b>
             </div>
           </div>
 
