@@ -4,34 +4,16 @@ namespace Models;
 use Core\Database;
 use Core\Model;
 
-/**
- * A dengue risk alert raised against one district.
- *
- * The table has no `deleted_at` and no `updated_at`, so soft delete is off and
- * the inherited update() cannot be used. An alert is a statement made on a day;
- * a later reading is a new row, which is why `latestPerDistrict()` exists and
- * nothing edits an old one.
- *
- * The table used to record a district, a risk level, a case count, a date and
- * who raised it, and nothing else - so an alert could only say "Colombo, high
- * risk". `address` and `description` were added on 2026-09-18, along with the
- * `dengue_alert_images` child table, because a district is 25 rows wide and
- * does not tell a reader which lane to go and look at. See [[DengueAlertImage]].
- *
- * `source_file` is for a health-ministry spreadsheet an alert was read out of.
- * Nothing uploads one yet, so it stays NULL rather than being filled with a
- * placeholder.
- */
 class DengueRiskDistrict extends Model
 {
     protected string $table = 'dengue_risk_districts';
     protected array  $fillable = [
         'district_id', 'risk_level', 'address', 'description', 'case_count',
         'source_file', 'reported_on', 'added_by',
+        'recommendation',
     ];
     protected bool $softDelete = false;
 
-    /** `risk_level` ENUM, worded as the screen shows it. */
     public const LEVELS = [
         'high'   => 'High risk',
         'medium' => 'Medium risk',
@@ -44,14 +26,6 @@ class DengueRiskDistrict extends Model
         'low'    => 'green',
     ];
 
-    /**
-     * Standing public-health advice.
-     *
-     * Not data about the platform - it is the same guidance the health ministry
-     * publishes, and it is true whether or not anybody has raised an alert. It
-     * lives here so the public screen and the admin screen cannot show different
-     * advice.
-     */
     public const PREVENTION = [
         'Empty and scrub water containers weekly',
         'Clear blocked roof gutters and drains',
@@ -60,14 +34,23 @@ class DengueRiskDistrict extends Model
         'Seek medical advice for fever lasting 2+ days',
     ];
 
-    /** An alert counts as current for this many days after it was reported. */
     public const ACTIVE_DAYS = 30;
 
-    /** Field caps, so the form and the validator cannot disagree. */
     public const MAX_ADDRESS     = 255;
     public const MAX_DESCRIPTION = 1000;
 
-    /** Every alert, newest first, with its district and who raised it. */
+    public function withRecommendation(int $days = 60): array
+    {
+        return Database::all(
+            "SELECT d.*, ds.name AS district
+               FROM dengue_risk_districts d
+               JOIN districts ds ON ds.id = d.district_id
+              WHERE d.recommendation IS NOT NULL AND d.recommendation <> ''
+                AND d.reported_on >= DATE_SUB(CURDATE(), INTERVAL " . (int) $days . " DAY)
+           ORDER BY FIELD(d.risk_level, 'high', 'medium', 'low'), d.reported_on DESC"
+        );
+    }
+
     public function browse(int $limit = 50): array
     {
         return Database::all(
@@ -80,13 +63,6 @@ class DengueRiskDistrict extends Model
         );
     }
 
-    /**
-     * Case counts per district for the sidebar, highest first.
-     *
-     * The LATEST reading per district, not the sum: two readings a week apart
-     * are two measurements of the same thing, and adding them would double-count
-     * every case.
-     */
     public function latestPerDistrict(): array
     {
         $rows = Database::all(
@@ -106,13 +82,6 @@ class DengueRiskDistrict extends Model
         return $out;
     }
 
-    /**
-     * The counters along the top.
-     *
-     * `$districtId` is the signed-in account's own district, or null for a guest
-     * or an account with no district set - in which case "near you" has no
-     * answer and the tile is left out by the caller.
-     */
     public function stats(?int $districtId, int $userId): array
     {
         $since = date('Y-m-d', strtotime('-' . self::ACTIVE_DAYS . ' days'));
@@ -143,13 +112,6 @@ class DengueRiskDistrict extends Model
         ];
     }
 
-    /**
-     * The district the signed-in account lives in.
-     *
-     * `users.city_id` points at `cities`, which since 2026-08-27 holds one row
-     * per district - so this is a join, not a guess. Returns null when the
-     * account has no district set.
-     */
     public static function districtOf(int $userId): ?int
     {
         $id = Database::value(
