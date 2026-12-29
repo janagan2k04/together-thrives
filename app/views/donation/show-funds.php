@@ -1,21 +1,9 @@
+<?php require_once APP_PATH . '/views/partials/reveal-contact.php'; ?>
 <?php
-/**
- * "Donation - Fund Request Details (Community)" - frame 3 of Donation-User.svg.
- *
- * The community-facing detail for a **fund** request. Weeks 4-5: the request is
- * a real row. Make a Donation carries the chosen amount to the checkout screen;
- * nothing is charged, and `fund_donations` and `payments` have no writer yet.
- *
- * Two things the frame draws are gone rather than invented: the High Urgency
- * badge (no column), and the "How Funds Will Be Used" breakdown (no table -
- * `donation_requests` has a single `target_amount`). Both would have had to be
- * fabricated on every real request.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 use Models\Donation\DonationRequest;
 
-/** Two letters for the avatar, from whatever the name gives us. */
 $initialsOf = static function (?string $name): string {
     $parts = preg_split('/\s+/', trim((string) $name)) ?: [];
     $first = mb_substr($parts[0] ?? '', 0, 1);
@@ -66,6 +54,7 @@ $requesterSub = Models\Donation\DonationRequest::REQUESTER_TYPES[$r['requester_t
 
 <div class="split">
   <div class="stack">
+    <?php require APP_PATH . '/views/donation/_outcome.php'; ?>
 
     <section class="panel">
       <div class="panel__head"><?= icon('bar-chart') ?><h2>Fundraising Progress</h2></div>
@@ -99,6 +88,10 @@ $requesterSub = Models\Donation\DonationRequest::REQUESTER_TYPES[$r['requester_t
     <section class="panel">
       <div class="panel__head"><?= icon('file-text') ?><h2>About This Request</h2></div>
       <div class="panel__body">
+        <?php if (!empty($r['cover_image'])): ?>
+          <img class="don-cover" src="<?= url('/donations/image/' . $r['id']) ?>"
+               alt="<?= e($r['title']) ?>" style="margin-bottom:var(--s-4)">
+        <?php endif; ?>
         <p style="font-size:var(--fs-sm);font-weight:600;color:var(--brand)">Affected Area: <?= e($r['affected_area']) ?></p>
         <?php if (!empty($r['disaster_details'])): ?>
           <p style="margin-top:var(--s-3);font-size:var(--fs-base);color:var(--ink-2)"><?= e($r['disaster_details']) ?></p>
@@ -135,6 +128,7 @@ $requesterSub = Models\Donation\DonationRequest::REQUESTER_TYPES[$r['requester_t
   </div>
 
   <div class="stack">
+    <?php if ($r['status'] === REQUEST_OPEN): ?>
     <section class="panel">
       <div class="panel__head"><?= icon('gift') ?><h2>Make a Donation</h2></div>
       <div class="panel__body">
@@ -164,10 +158,6 @@ $requesterSub = Models\Donation\DonationRequest::REQUESTER_TYPES[$r['requester_t
           <?php if (!is_logged_in()): ?>
             <a class="btn btn--accent btn--block" style="margin-top:var(--s-4)"
                href="<?= url('/login') ?>">Sign in to Donate</a>
-          <?php elseif ($r['status'] !== REQUEST_OPEN): ?>
-            <button class="btn btn--outline btn--block" style="margin-top:var(--s-4)" type="button" disabled>
-              This request is closed
-            </button>
           <?php else: ?>
             <button class="btn btn--accent btn--block" style="margin-top:var(--s-4)">Donate Now</button>
           <?php endif; ?>
@@ -179,6 +169,7 @@ $requesterSub = Models\Donation\DonationRequest::REQUESTER_TYPES[$r['requester_t
         </p>
       </div>
     </section>
+    <?php endif; ?>
 
     <section class="panel">
       <div class="panel__head"><?= icon('building') ?><h2>Requester</h2></div>
@@ -195,7 +186,7 @@ $requesterSub = Models\Donation\DonationRequest::REQUESTER_TYPES[$r['requester_t
           </span>
         </div>
         <div class="don-contact">
-          <div><?= icon('phone') ?><?= e($r['requester_phone'] ?: 'Not recorded') ?></div>
+          <div><?= icon('phone') ?><?= reveal_contact($r['requester_phone'], 'Not recorded') ?></div>
           <div><?= icon('mail') ?><?= e($r['requester_email']) ?></div>
         </div>
       </div>
