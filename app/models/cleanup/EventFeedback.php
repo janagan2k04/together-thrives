@@ -4,17 +4,6 @@ namespace Models\Cleanup;
 use Core\Database;
 use Core\Model;
 
-/**
- * A volunteer's rating of one campaign they attended.
- *
- * `UNIQUE KEY uq_feedback (event_id, user_id)` means one rating per volunteer
- * per campaign, so the controller checks `forUserAndEvent()` before inserting
- * and offers an edit rather than a second row.
- *
- * The table stores exactly two scores - an overall `rating` and a
- * `safety_rating` - which is why the form asks for two and not the five the
- * Figma drew. `is_anonymous` hides the name from the organiser, not the row.
- */
 class EventFeedback extends Model
 {
     protected string $table = 'event_feedback';
@@ -22,13 +11,6 @@ class EventFeedback extends Model
         'event_id', 'user_id', 'rating', 'safety_rating', 'comment', 'is_anonymous',
     ];
 
-    /**
-     * Replace an existing rating.
-     *
-     * The table has `deleted_at` but no `updated_at`, so the inherited update()
-     * cannot be used - Model::update() always appends `updated_at = NOW()` and
-     * would fail with Unknown column. Written out here instead.
-     */
     public function updateRating(int $id, array $data): void
     {
         Database::run(
@@ -56,13 +38,6 @@ class EventFeedback extends Model
         );
     }
 
-    /**
-     * Every rating of one campaign, for the organiser.
-     *
-     * An anonymous row keeps its scores and loses its name - that is the whole
-     * promise the checkbox makes, so it is kept here rather than left to the
-     * view to remember.
-     */
     public function forEvent(int $eventId): array
     {
         return Database::all(
@@ -76,7 +51,6 @@ class EventFeedback extends Model
         );
     }
 
-    /** Average overall rating, or null when nobody has rated it yet. */
     public function averageFor(int $eventId): ?float
     {
         $avg = Database::value(
