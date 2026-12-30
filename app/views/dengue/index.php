@@ -1,24 +1,10 @@
 <?php
-/**
- * "Dengue Alert" - the same screen for every role. `Dengue - Admin` and
- * `Dengue - Grama Niladhari` are the same frame in two shells, so one view
- * serves both; `$isAdmin` only decides where the form posts.
- *
- * Real `dengue_risk_districts` rows. The table gained `address`, `description`
- * and the `dengue_alert_images` child table on 2026-09-18, so the Figma's
- * specific place, "what did you see?" and photographs are asked for and saved -
- * they used to be collected and dropped, and were then taken off the form.
- *
- * Photos are drawn from /dengue/image/{id}, by row id, not through
- * upload_url(): that route serves a file only to whoever uploaded it.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $action = $isAdmin ? '/admin/dengue' : '/dengue';
 $head   = $isAdmin ? 'admin-head' : 'page-head';
 $me     = is_logged_in() ? (int) auth()['id'] : 0;
 
-/** Two letters for the avatar, from whatever the name gives us. */
 $initials = static function (string $name): string {
     $parts = preg_split('/\s+/', trim($name)) ?: [];
     $first = mb_substr($parts[0] ?? '', 0, 1);
@@ -84,6 +70,10 @@ $initials = static function (string $name): string {
 
             <?php if ($a['description'] !== null && $a['description'] !== ''): ?>
               <p class="alert-item__body"><?= nl2br(e($a['description'])) ?></p>
+            <?php endif; ?>
+
+            <?php if (!empty($a['recommendation'])): ?>
+              <p class="alert-item__body"><strong>Recommended cleanup:</strong> <?= nl2br(e($a['recommendation'])) ?></p>
             <?php endif; ?>
 
             <?php if ($a['case_count'] !== null): ?>
@@ -178,12 +168,22 @@ $initials = static function (string $name): string {
               <span class="field__error"><?= error_for('description') ?></span>
             </div>
 
+            <?php if ($isAdmin): ?>
+              <div class="field <?= has_error('recommendation') ? 'field--invalid' : '' ?>">
+                <label class="field__label" for="recommendation">Recommended cleanup <small>(optional)</small></label>
+                <textarea class="field__textarea" id="recommendation" name="recommendation"
+                          maxlength="<?= e(Models\DengueRiskDistrict::MAX_DESCRIPTION) ?>"
+                          placeholder="What organisers should clean up, and where - shown to them when they plan a campaign"><?= old('recommendation') ?></textarea>
+                <span class="field__error"><?= error_for('recommendation') ?></span>
+              </div>
+            <?php endif; ?>
+
             <div class="field <?= has_error('photos') ? 'field--invalid' : '' ?>">
               <label class="field__label" for="photos">Photos</label>
               <input class="field__input" id="photos" name="photos[]" type="file"
-                     accept="image/jpeg,image/png,image/webp" multiple>
+                     accept="image/jpeg,image/png" multiple>
               <span class="field__hint">
-                Up to <?= e(Models\DengueAlertImage::MAX_PHOTOS) ?> images, JPG, PNG or WebP, 5 MB each.
+                Up to <?= e(Models\DengueAlertImage::MAX_PHOTOS) ?> images, JPG or PNG, 5 MB each.
               </span>
               <span class="field__error"><?= error_for('photos') ?></span>
             </div>

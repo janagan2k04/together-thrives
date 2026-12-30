@@ -1,9 +1,8 @@
 <?php
-/** "GN - Report a Disaster" - four grouped cards, exactly as the frame orders them. */
 require_once APP_PATH . '/views/partials/icons.php';
 ?>
 
-<a class="back-link" href="<?= url('/gn/dashboard') ?>"><?= icon('arrow-left') ?>Back to Dashboard</a>
+<a class="back-link" href="<?= url('/gn/disasters') ?>"><?= icon('arrow-left') ?>Back to Disaster Reports</a>
 
 <div class="page-head">
   <div class="page-head__text">
@@ -47,7 +46,7 @@ require_once APP_PATH . '/views/partials/icons.php';
         <div class="field <?= has_error('occurred_at') ? 'field--invalid' : '' ?>">
           <label class="field__label" for="occurred_at">Date &amp; Time of Occurrence *</label>
           <input class="field__input" id="occurred_at" name="occurred_at" type="datetime-local"
-                 value="<?= old('occurred_at') ?>">
+                 max="<?= e(date('Y-m-d\TH:i')) ?>" value="<?= old('occurred_at') ?>">
           <span class="field__error"><?= error_for('occurred_at') ?></span>
         </div>
       </div>
@@ -147,17 +146,20 @@ require_once APP_PATH . '/views/partials/icons.php';
     <div class="panel__head">
       <?= icon('upload-cloud') ?>
       <h2>Evidence</h2>
-      <small>Required before submission</small>
+      <small>Optional</small>
     </div>
     <div class="panel__body">
-      <label class="dropzone" for="photos">
-        <?= icon('upload-cloud') ?>
-        <span>Click to browse, or drop photographs here</span>
-        <small>PNG, JPG or JPEG up to 5MB each</small>
-        <input type="file" id="photos" name="photos[]" accept=".png,.jpg,.jpeg" multiple>
-      </label>
+      <div class="field <?= has_error('photos') ? 'field--invalid' : '' ?>">
+        <label class="dropzone" for="photos">
+          <?= icon('upload-cloud') ?>
+          <span>Click to browse, or drop photographs here</span>
+          <small>Up to 4 photographs, PNG or JPG, 5MB each</small>
+          <input type="file" id="photos" name="photos[]" accept=".png,.jpg,.jpeg" multiple>
+        </label>
+        <span class="field__error"><?= error_for('photos') ?></span>
+      </div>
       <p class="muted" style="margin-top:var(--s-3)">
-        Photographs are geo-checked against the reported GN division during verification.
+        The administrator verifying your report sees these photographs.
       </p>
     </div>
   </section>

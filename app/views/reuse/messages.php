@@ -1,13 +1,4 @@
 <?php
-/**
- * The donor <-> requester thread for one reuse listing.
- *
- * No Figma frame covers it - the design has a generic inbox and nothing keyed
- * to a listing - so it borrows the chat markup already in components/ui.css and
- * the page frame the rest of the reuse module uses.
- *
- * Both sides open the same URL; `$meId` is what puts a bubble on the right.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $states = \Models\Reuse\ItemRequest::STATUSES;
@@ -36,10 +27,13 @@ $backTo = (int) $item['donor_id'] === $meId
         </span>
       </p>
     </div>
+    <div class="page-header__spacer"></div>
+    <a class="btn btn--outline" href="<?= url('/reuse/requests/' . $request['id'] . '/messages') ?>"
+       data-keep-draft title="Check for new messages"><?= icon('refresh') ?>Refresh</a>
   </div>
 
-  <div class="card">
-    <div class="chat__log" style="min-height:280px">
+  <div class="card chat-card">
+    <div class="chat__log" data-scroll-end>
       <?php if (!$messages): ?>
         <div class="empty-state">
           <strong>No messages yet</strong>
@@ -58,17 +52,14 @@ $backTo = (int) $item['donor_id'] === $meId
       <?php endif; ?>
     </div>
 
-    <form method="post" action="<?= url('/reuse/requests/' . $request['id'] . '/messages') ?>">
+    <?php if (has_error('body')): ?>
+      <p class="chat__error"><?= error_for('body') ?></p>
+    <?php endif; ?>
+    <form class="chat__compose" method="post" action="<?= url('/reuse/requests/' . $request['id'] . '/messages') ?>">
       <?= csrf_field() ?>
-      <div class="field <?= has_error('body') ? 'field--invalid' : '' ?>">
-        <label class="field__label" for="body">Your message</label>
-        <textarea class="field__textarea" id="body" name="body" rows="3" maxlength="2000"
-                  placeholder="e.g. I can be at the pickup point on Saturday morning - does 10am suit?"><?= old('body') ?></textarea>
-        <span class="field__error"><?= error_for('body') ?></span>
-      </div>
-      <div class="form-actions">
-        <button class="btn btn--primary" type="submit">Send message</button>
-      </div>
+      <textarea id="body" name="body" rows="1" maxlength="2000" data-draft aria-label="Your message"
+                placeholder="Your message, e.g. I can be at the pickup point on Saturday morning - does 10am suit?"><?= old('body') ?></textarea>
+      <button class="btn btn--primary" type="submit">Send</button>
     </form>
   </div>
 </div>

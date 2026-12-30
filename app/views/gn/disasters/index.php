@@ -1,12 +1,4 @@
 <?php
-/**
- * Disaster reports - the officer's own division, or every report on the
- * platform when an administrator opens the same screen ($mine says which).
- *
- * Real `disaster_reports` rows since 2026-08-27 - it drew Services\SampleData
- * until then, which meant the GN dashboard's counter and this list disagreed
- * with each other and with the database.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $tone = [
@@ -47,6 +39,7 @@ $tone = [
       </option>
     <?php endforeach; ?>
   </select>
+  <a class="btn btn--outline" href="<?= url('/gn/disasters') ?>">Clear</a>
 </form>
 
 <div class="panel">
