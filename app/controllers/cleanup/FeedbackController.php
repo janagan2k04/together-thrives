@@ -8,24 +8,6 @@ use Models\Cleanup\CleanupEvent;
 use Models\Cleanup\EventFeedback;
 use Models\Cleanup\EventRegistration;
 
-/**
- * Volunteer feedback after a completed campaign - the "Volunteer Feedback Form"
- * frame, reached from My Activities.
- *
- * `event_feedback` stores one overall `rating`, one `safety_rating`, a `comment`
- * and an `is_anonymous` flag, with a unique key on (event_id, user_id). The form
- * asks for exactly those two scores; the five per-topic stars the Figma drew have
- * no column and are not asked for at all.
- *
- * Who may rate a campaign: a volunteer who signed up for it. The form is reached
- * from My Activities, which only lists campaigns the member joined, so the guard
- * is the `event_registrations` row - and it is a 404 rather than a 403, because
- * whether somebody joined a campaign is not public.
- *
- * A second submission edits the first rather than being refused: the unique key
- * on (event_id, user_id) would otherwise turn a double-click into a database
- * error.
- */
 class FeedbackController extends Controller
 {
     private CleanupEvent $events;
@@ -83,13 +65,6 @@ class FeedbackController extends Controller
         $this->redirect('/my/activities');
     }
 
-    /**
-     * The campaign has to be one this member turned up to.
-     *
-     * A 404 rather than a 403: the campaign is public, but whether somebody
-     * attended it is not, and a 403 would answer that question for anyone who
-     * guessed the URL.
-     */
     private function attendedOrFail(string $id): array
     {
         $event = $this->events->findDetail((int) $id);
@@ -105,3 +80,4 @@ class FeedbackController extends Controller
         return $event;
     }
 }
+

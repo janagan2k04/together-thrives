@@ -10,14 +10,6 @@ use Models\DengueRiskDistrict;
 use Models\GramaNiladhari;
 use Services\Audit;
 
-/**
- * Cleanup priorities (FULL-SYSTEM-PLAN Phase 4).
- *
- * A Grama Niladhari officer names an area in their district that needs
- * cleaning, and why, at /gn/priorities. Organisers read every open one - with
- * the administrator's dengue cleanup recommendations beside them - at
- * /org/cleanup/priorities, before deciding where to run a campaign.
- */
 class PriorityController extends Controller
 {
     private CleanupPriority $priorities;
@@ -26,8 +18,6 @@ class PriorityController extends Controller
     {
         $this->priorities = new CleanupPriority();
     }
-
-    // ---------- the officer ----------
 
     public function mine(): void
     {
@@ -68,7 +58,6 @@ class PriorityController extends Controller
         $this->redirect('/gn/priorities');
     }
 
-    /** Mark addressed, or withdraw. Only the officer's own, and only while open. */
     public function setStatus(string $id): void
     {
         $row = $this->priorities->find((int) $id);
@@ -87,8 +76,6 @@ class PriorityController extends Controller
         $this->redirect('/gn/priorities');
     }
 
-    // ---------- organisers ----------
-
     public function board(): void
     {
         $cityId = (int) Request::get('city', 0) ?: null;
@@ -103,7 +90,6 @@ class PriorityController extends Controller
         ]);
     }
 
-    /** The officer's district, as a `cities` row id and name. */
     private function officerDistrict(): ?array
     {
         $gn = (new GramaNiladhari())->findBy('user_id', (int) auth()['id']);

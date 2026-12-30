@@ -10,18 +10,6 @@ use Models\GramaNiladhari;
 use Models\Notification;
 use Services\Audit;
 
-/**
- * A Grama Niladhari officer confirms cleanup campaigns held in their district
- * (FR-doc cleanup GN: "confirm cleanup campaigns"; FULL-SYSTEM-PLAN Phase 4).
- *
- * A campaign stores a district, not a GN division, so the district is what is
- * matched. Confirming is the officer vouching for the campaign on the ground;
- * the campaign page shows it and the organiser is told. The officer's own
- * campaigns are not listed - vouching for yourself says nothing.
- *
- * GN officers are blocked from /cleanup (2026-08-27), so they need a list of
- * their own; this is it.
- */
 class ConfirmationController extends Controller
 {
     public function index(): void
@@ -50,7 +38,6 @@ class ConfirmationController extends Controller
             $this->redirect('/gn/cleanup');
         }
 
-        // The guard is on the UPDATE: a second confirmation does nothing.
         $changed = Database::run(
             'UPDATE cleanup_events SET gn_confirmed_by = ?, gn_confirmed_at = NOW()
               WHERE id = ? AND gn_confirmed_by IS NULL',
@@ -75,7 +62,6 @@ class ConfirmationController extends Controller
         $this->redirect('/gn/cleanup');
     }
 
-    /** Approved campaigns in the district, other officers' and organisations' only. */
     private function campaignsIn(int $cityId): array
     {
         return Database::all(
