@@ -1,11 +1,4 @@
 <?php
-/**
- * "Post a Critical Blood Request" from Blood-User.svg.
- *
- * The right rail mirrors what has been typed on the left. It is static here -
- * making it live needs JS, and week 3 is HTML/CSS - so it shows the defaults
- * the frame shows and the values are labelled as a preview.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 $steps = [
@@ -129,14 +122,14 @@ $steps = [
             <div class="field <?= has_error('needed_by') ? 'field--invalid' : '' ?>">
               <label class="field__label" for="needed_by">Required Before *</label>
               <input class="field__input" id="needed_by" name="needed_by" type="datetime-local"
-                     value="<?= old('needed_by') ?>">
+                     min="<?= e(date('Y-m-d\TH:i')) ?>" value="<?= old('needed_by') ?>">
               <span class="field__error"><?= error_for('needed_by') ?></span>
             </div>
             <div class="field">
               <label class="field__label" for="requested_by">Requested By</label>
               <input class="field__input" id="requested_by" name="requested_by"
-                     placeholder="e.g. Janindu Perera (Family)"
-                     value="<?= old('requested_by', $user['full_name'] ?? '') ?>">
+                     placeholder="Full Name"
+                     value="<?= old('requested_by') ?>">
               <span class="field__hint">
                 Shown to donors so they know who they are helping. Stored against your account.
               </span>

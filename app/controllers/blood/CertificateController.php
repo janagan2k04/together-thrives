@@ -6,20 +6,6 @@ use Models\Blood\BloodCampaign;
 use Models\Blood\DonationRecord;
 use Models\Certificate;
 
-/**
- * The donor appreciation certificate.
- *
- * The route carries a camp id, not a certificate number: a certificate belongs
- * to a donation, and a donation is (donor, camp). Opening the sheet issues the
- * `certificates` row if it does not exist yet, which is what fixes the number -
- * print it today and again next year and both copies carry the same id.
- *
- * A certificate is a claim that this person donated blood at this camp, so the
- * guard is the `blood_donation_records` row the organiser wrote. Registering for
- * a camp is not enough; turning up and donating is what earns the sheet.
- *
- * Rendered on the `blank` layout - a document, not a screen.
- */
 class CertificateController extends Controller
 {
     public function show(string $id): void
