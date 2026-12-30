@@ -6,23 +6,8 @@ use Models\Donation\FundDonation;
 use Models\Donation\Payment;
 use Models\Notification;
 
-/**
- * The sandbox fund checkout.
- *
- * No card details are collected, no money moves and nothing is sent anywhere -
- * `payments.gateway` is `payhere_sandbox` and the transaction reference is
- * generated here. What is real is everything the platform then does with it: a
- * `fund_donations` row, a `payments` row, the request's `collected_amount`, the
- * requester's notification, and the receipt the donor can print.
- *
- * The three writes go in one transaction. A `fund_donations` row without its
- * payment, or a payment that never reached `collected_amount`, would leave the
- * progress bar disagreeing with the donor wall - and the first place anyone
- * looks at a fundraiser is the bar.
- */
 final class PaymentService
 {
-    /** What the gateway keeps, as a percentage of the gift. */
     private const FEE_PERCENT = 2.5;
 
     private FundDonation $donations;
@@ -39,12 +24,6 @@ final class PaymentService
         return round($amount * self::FEE_PERCENT / 100, 2);
     }
 
-    /**
-     * Take one sandbox payment and return the stored `fund_donations` id.
-     *
-     * `collected_amount` moves by the gift, not by the gift plus the fee: the
-     * fee is what the gateway takes, and the request never receives it.
-     */
     public function charge(array $request, int $donorId, float $amount, bool $anonymous): int
     {
         $fee = self::feeOn($amount);
@@ -83,12 +62,6 @@ final class PaymentService
         });
     }
 
-    /**
-     * Tell the requester money arrived.
-     *
-     * Outside the transaction on purpose: a notification that fails must not
-     * roll back a payment the donor has already been told succeeded.
-     */
     public function notifyRequester(array $request, float $amount, bool $anonymous): void
     {
         $who = $anonymous ? 'An anonymous donor' : (auth()['full_name'] ?? 'A donor');
@@ -102,7 +75,32 @@ final class PaymentService
         ]);
     }
 
-    /** A sandbox reference in the shape a real gateway returns. */
+    public function chargePlatform(int $userId, float $amount): int
+    {
+        return Database::transaction(function () use ($userId, $amount) {
+            $id = $this->payments->create([
+                'fund_donation_id' => null,
+                'purpose'          => 'platform',
+                'user_id'          => $userId,
+                'gateway'          => 'payhere_sandbox',
+                'transaction_ref'  => $this->reference(),
+                'amount'           => $amount,
+                'status'           => 'success',
+                'raw_response'     => json_encode([
+                    'sandbox' => true,
+                    'note'    => 'No card was collected and no money moved.',
+                ], JSON_UNESCAPED_UNICODE),
+            ]);
+
+            Database::run(
+                'UPDATE payments SET receipt_no = ? WHERE id = ?',
+                [sprintf('TT-SUP-%s-%06d', date('Y'), $id), $id]
+            );
+
+            return $id;
+        });
+    }
+
     private function reference(): string
     {
         return 'PH-SBX-' . strtoupper(bin2hex(random_bytes(5)));
