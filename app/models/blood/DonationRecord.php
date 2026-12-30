@@ -4,27 +4,13 @@ namespace Models\Blood;
 use Core\Database;
 use Core\Model;
 
-/**
- * A completed blood donation - the My Donations tab and the certificate behind
- * it.
- *
- * Written by the organiser on the camp's donor list once somebody has actually
- * given blood. Registering is `screening_responses`; donating is this. Keeping
- * them apart is the whole reason the "Donations Made" tile can differ from
- * "Camps Joined" without either being wrong.
- *
- * `campaign_id` is nullable because a donation can answer a critical request
- * rather than happen at a camp.
- */
 class DonationRecord extends Model
 {
     protected string $table = 'blood_donation_records';
     protected array  $fillable = ['donor_id', 'campaign_id', 'donated_at', 'units'];
 
-    /** Whole-blood donors wait four months between donations. */
     public const MONTHS_BETWEEN_DONATIONS = 4;
 
-    /** This donor's history, newest first, with the camp it happened at. */
     public function forDonor(int $donorId): array
     {
         return Database::all(
@@ -42,7 +28,6 @@ class DonationRecord extends Model
         );
     }
 
-    /** Everyone recorded as having donated at one camp. */
     public function forCampaign(int $campaignId): array
     {
         return Database::all(
@@ -73,15 +58,6 @@ class DonationRecord extends Model
         );
     }
 
-    /**
-     * Distinct camps this donor has given blood at.
-     *
-     * Not the same as countFor(): `campaign_id` is nullable, because a donation
-     * can answer a critical request instead of happening at a camp, and two
-     * donations at the same camp are still one camp. The All tab's "Camps
-     * Donated At" tile is exactly this figure, and countFor() answered it with
-     * the number of donations.
-     */
     public function campCountFor(int $donorId): int
     {
         return (int) Database::value(
@@ -91,7 +67,6 @@ class DonationRecord extends Model
         );
     }
 
-    /** Total units given, which is not the same as the number of donations. */
     public function unitsFor(int $donorId): float
     {
         return (float) Database::value(
@@ -101,7 +76,6 @@ class DonationRecord extends Model
         );
     }
 
-    /** The date of the last donation, or null for a first-time donor. */
     public function lastDonationDate(int $donorId): ?string
     {
         $date = Database::value(
@@ -113,12 +87,6 @@ class DonationRecord extends Model
         return $date ?: null;
     }
 
-    /**
-     * The date this donor may give blood again, or null if they never have.
-     *
-     * Four months, the interval the screening questionnaire asks about, so the
-     * banner on My Donations and question 3 on the form cannot disagree.
-     */
     public function eligibleAgainOn(int $donorId): ?string
     {
         $last = $this->lastDonationDate($donorId);

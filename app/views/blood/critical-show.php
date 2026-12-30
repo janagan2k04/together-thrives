@@ -1,11 +1,5 @@
+<?php require_once APP_PATH . '/views/partials/reveal-contact.php'; ?>
 <?php
-/**
- * "Critical Request Details (View Request)" from Blood-User.svg.
- *
- * "I Can Donate" goes to the screening form rather than sharing anything
- * straight away - the whole screen promises the donor that their name and
- * number reach the requester only after they screen eligible.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 use Models\Blood\ScreeningResponse;
@@ -169,7 +163,7 @@ $matches = $myGroup !== null && $myGroup === $request['group'];
                 </span>
                 <span>
                   <?php if ($r['phone']): ?>
-                    <strong style="color:var(--green-dark)"><?= e($r['phone']) ?></strong>
+                    <strong style="color:var(--green-dark)"><?= reveal_contact($r['phone']) ?></strong>
                   <?php else: ?>
                     <span class="donor-hidden"><?= e(ScreeningResponse::RESULTS[$r['result']]) ?></span>
                   <?php endif; ?>
