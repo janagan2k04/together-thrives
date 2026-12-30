@@ -1,18 +1,6 @@
 <?php
-/**
- * "Donation - View Details · Funds (Org)" - frame 4 of Donation-Org.svg.
- *
- * The requester's own view of a fund request. Weeks 4-5: a real row.
- *
- * The frame's raised-versus-transferred split is gone. There is no transferred
- * column anywhere in the frozen schema, so week 3 derived it by taking two
- * thirds of the raised figure - fine as a placeholder, but on a real request it
- * would be inventing money movements. The same goes for the High Urgency badge
- * and the organisation notes panel: no columns, so no panels.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
-/** Two letters for the avatar, from whatever the name gives us. */
 $initialsOf = static function (?string $name): string {
     $parts = preg_split('/\s+/', trim((string) $name)) ?: [];
     $first = mb_substr($parts[0] ?? '', 0, 1);
@@ -56,7 +44,9 @@ $cancelled = $r['deleted_at'] !== null;
       </div>
 
       <?php if (!$cancelled): ?>
-        <a class="btn btn--outline" href="<?= url('/my/donations/' . $r['id'] . '/edit') ?>">Edit Request</a>
+        <?php if (!$locked): ?>
+          <a class="btn btn--outline" href="<?= url('/my/donations/' . $r['id'] . '/edit') ?>">Edit Request</a>
+        <?php endif; ?>
 
         <form method="post" action="<?= url('/my/donations/' . $r['id']) ?>" style="display:inline">
           <?= csrf_field() ?><?= method_field('DELETE') ?>
@@ -75,9 +65,12 @@ $cancelled = $r['deleted_at'] !== null;
     <?= icon('help-circle') ?>
     This request was cancelled. It stays here for your records and is no longer shown to donors.
   </div>
-<?php elseif ($r['status'] === MOD_REJECTED && $r['reject_reason']): ?>
+<?php elseif ($r['status'] === MOD_REJECTED): ?>
   <div class="don-note don-note--red" style="margin-bottom:var(--s-5)">
-    <?= icon('help-circle') ?><strong>Not approved:</strong> <?= e($r['reject_reason']) ?>
+    <?= icon('help-circle') ?><strong>Not approved<?= $r['reject_reason'] ? ':' : '.' ?></strong>
+    <?= e($r['reject_reason'] ?: '') ?>
+    <a href="<?= url('/my/donations/' . $r['id'] . '/edit') ?>">Edit this request</a> and save it -
+    that sends it back to the administrator for another look.
   </div>
 <?php endif; ?>
 
@@ -161,14 +154,16 @@ $cancelled = $r['deleted_at'] !== null;
   </div>
 
   <div class="stack">
+    <?php require APP_PATH . '/views/donation/_outcome-form.php'; ?>
+
     <section class="panel">
       <div class="panel__head"><?= icon('file-text') ?><h2>Situation</h2></div>
       <div class="panel__body">
-        <div class="don-photo">
-          Disaster area photograph
-          <span class="don-photo__tag"><?= e($r['district']) ?> District</span>
-        </div>
-        <p style="margin-top:var(--s-4);font-size:var(--fs-base);color:var(--ink-2)"><?= e($r['description']) ?></p>
+        <p style="font-size:var(--fs-base);color:var(--ink-2)"><?= e($r['description']) ?></p>
+        <?php if (!empty($r['cover_image'])): ?>
+          <img class="don-cover" src="<?= url('/donations/image/' . $r['id']) ?>"
+               alt="<?= e($r['title']) ?>" style="margin-bottom:var(--s-3)">
+        <?php endif; ?>
         <?php if (!empty($r['disaster_details'])): ?>
           <p style="margin-top:var(--s-3);font-size:var(--fs-base);color:var(--ink-2)"><?= e($r['disaster_details']) ?></p>
         <?php endif; ?>
