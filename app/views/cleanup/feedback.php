@@ -1,22 +1,10 @@
 <?php
-/**
- * "Cleanup : Volunteer Feedback Form" - frame 5 of Cleanup-User.svg.
- *
- * `event_feedback` stores one overall `rating`, one `safety_rating`, a comment
- * and an anonymity flag, so the form asks for exactly that. The five per-topic
- * stars the Figma drew have no column and are not asked for - a star that goes
- * nowhere is a question the volunteer answered for nothing.
- *
- * Re-opening the form after rating a campaign fills it in again: the unique key
- * on (event_id, user_id) means the second submission edits the first.
- */
 require_once APP_PATH . '/views/partials/icons.php';
 
 use Models\Cleanup\CleanupEvent;
 
 $ev = $event;
 
-/** Five stars, drawn high-to-low because .cl-rate is row-reverse. */
 $stars = function (string $name, int $checked = 0) {
     $out = '<div class="cl-rate">';
     for ($i = 5; $i >= 1; $i--) {
@@ -41,7 +29,7 @@ $stars = function (string $name, int $checked = 0) {
         <div class="panel__body">
           <h1 style="font-size:var(--fs-xl);font-weight:700;color:var(--ink)">Volunteer Feedback</h1>
           <p class="muted" style="margin-top:4px">
-            <?= e($ev['title']) ?> · <?= e($ev['organiser']) ?> · <?= e($ev['event_date']) ?> ·
+            <?= e($ev['title']) ?> · <?= e($ev['organiser']) ?> · <?= e(\Models\Cleanup\CleanupEvent::dateRange($ev)) ?> ·
             <?= e($ev['district']) ?>
           </p>
           <?php if ($existing): ?>
@@ -106,7 +94,7 @@ $stars = function (string $name, int $checked = 0) {
             <span class="cl-status cl-status--neutral"><?= e(CleanupEvent::categoryLabel($ev['category'])) ?></span>
           </div>
           <div class="mini-list">
-            <div><span>Date</span><span><?= e($ev['event_date']) ?></span></div>
+            <div><span>Date</span><span><?= e(\Models\Cleanup\CleanupEvent::dateRange($ev)) ?></span></div>
             <div><span>Time</span><span><?= e($ev['start_time']) ?> - <?= e($ev['end_time']) ?></span></div>
             <div><span>Meeting point</span><span><?= e($ev['meeting_point']) ?></span></div>
             <div><span>Volunteers attended</span><span><?= e($ev['checked_in']) ?></span></div>
