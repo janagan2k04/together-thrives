@@ -14,17 +14,6 @@ use Models\Notification;
 use Models\Organization;
 use Services\Audit;
 
-/**
- * A campaign's outcome - its photographs and its published impact report
- * (FR-doc cleanup: "upload impact report", "view cleanup outcomes / impact
- * reports"; FULL-SYSTEM-PLAN Phase 2).
- *
- * Publishing the report is what completes a campaign. Nothing moved a cleanup
- * campaign to `completed` before 2026-10, so the Give Feedback button that
- * waits for that status could never be reached from the campaign page. A
- * report can be published once the campaign's last day has arrived, and
- * republishing edits the summary without re-notifying anyone.
- */
 class ImpactController extends Controller
 {
     private CleanupEvent $events;
@@ -82,8 +71,6 @@ class ImpactController extends Controller
         $event = $this->ownedOrFail($id);
         $photo = $this->photos->find((int) $photoId);
 
-        // The campaign id is checked against the photo's own, so another
-        // campaign's photo cannot be removed through this one's URL.
         if (!$photo || (int) $photo['event_id'] !== (int) $event['id']) {
             $this->abort(404);
         }
@@ -95,7 +82,6 @@ class ImpactController extends Controller
         $this->redirect('/org/cleanup/' . $event['id'] . '#photos');
     }
 
-    /** One photo, by row id - public once the campaign is, otherwise the organiser's and admins'. */
     public function photo(string $photoId): void
     {
         $photo = $this->photos->find((int) $photoId);
@@ -134,8 +120,6 @@ class ImpactController extends Controller
             $this->events->update((int) $event['id'], ['status' => EVENT_COMPLETED]);
 
             if ($first) {
-                // Everyone still signed up hears once that the outcome is out -
-                // and that feedback is open, which is what completion unlocks.
                 Database::run(
                     "INSERT INTO notifications (user_id, title, body, category, link)
                      SELECT r.user_id, ?, ?, 'volunteer', ?
@@ -158,7 +142,6 @@ class ImpactController extends Controller
         $this->redirect('/org/cleanup/' . $event['id']);
     }
 
-    /** The campaign's final day - its end date when it runs over several. */
     public static function lastDay(array $event): string
     {
         return (string) ($event['event_end_date'] ?: $event['event_date']);
@@ -176,7 +159,6 @@ class ImpactController extends Controller
         return $event;
     }
 
-    /** The organiser's own campaign, or any campaign for an administrator. */
     private function owns(array $event): bool
     {
         if (!is_logged_in()) {
